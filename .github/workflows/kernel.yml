@@ -36,7 +36,7 @@ jobs:
           cd ksrc
           set -o pipefail
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            KCFLAGS="-mno-android -Wno-error" \
+            KCFLAGS="-Wno-error" \
             HOSTCFLAGS="-fcommon -Wno-error" \
             -j$(nproc) Image.gz-dtb 2>&1 | tail -80
 
