@@ -60,9 +60,9 @@ jobs:
       - name: Collect
         if: always()
         run: |
-          cp pack.log out/ 2>/dev/null || true
-          ls -la out
-          sha256sum out/* 2>/dev/null | tee out/SHA256SUMS
+          sudo cp pack.log out/ 2>/dev/null || true
+          sudo ls -la out
+          sudo bash -c 'sha256sum out/* 2>/dev/null | tee out/SHA256SUMS'
 
       - name: Upload artifact
         if: always()

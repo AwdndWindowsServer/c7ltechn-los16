@@ -283,7 +283,11 @@ def main():
     donor_boot = os.path.join(donor_dir, 'boot.img')
     donor_bootdir = os.path.join(work, 'donor_boot')
     sh(['python3', BOOTIMG, 'unpack', donor_boot, donor_bootdir])
-    info = dict(l.strip().split(' = ', 1) for l in open(os.path.join(donor_bootdir, 'info.txt')) if ' = ' in l)
+    info = {}
+    for l in open(os.path.join(donor_bootdir, 'info.txt')):
+        if ' = ' in l:
+            k, v = l.split(' = ', 1)
+            info[k.strip()] = v.strip()
     print('donor boot info:', info)
     rd_fstabs = patch_ramdisk(donor_bootdir)
     boot_out = os.path.join(work, 'boot.img')
