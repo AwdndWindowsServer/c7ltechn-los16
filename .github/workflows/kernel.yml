@@ -1,0 +1,54 @@
+name: Build C7 kernel (LOS16 / 3.18)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kernel.yml'
+      - 'kernel/**'
+
+jobs:
+  kernel:
+    runs-on: ubuntu-20.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu bc bison flex libssl-dev zip unzip cpio gzip python3 make
+
+      - name: Fetch kernel source
+        run: |
+          curl -fsSL -o kernel.tar.gz "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo"
+          mkdir -p ksrc && tar xzf kernel.tar.gz -C ksrc --strip-components=1
+          ls ksrc | head
+
+      - name: Configure
+        run: |
+          cd ksrc
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-mno-android" c7lte_chn_open_defconfig
+
+      - name: Build
+        run: |
+          cd ksrc
+          set -o pipefail
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-mno-android -Wno-error" HOSTCFLAGS="-Wno-error" -j$(nproc) Image.gz-dtb 2>&1 | tail -80
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          cp ksrc/arch/arm64/boot/Image.gz-dtb out/ 2>/dev/null || true
+          cp ksrc/arch/arm64/boot/Image.gz out/ 2>/dev/null || true
+          cp ksrc/arch/arm64/boot/Image out/ 2>/dev/null || true
+          cp ksrc/.config out/defconfig.out 2>/dev/null || true
+          ls -la out || true
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-linux318
+          path: out/*
