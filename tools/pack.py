@@ -255,7 +255,11 @@ def main():
 
     # ---- img2sdat
     tool = os.path.join(work, 'img2sdat')
-    if not os.path.exists(os.path.join(tool, 'img2sdat.py')):
+    local_tool = os.path.join(HERE, 'img2sdat')
+    if os.path.exists(os.path.join(local_tool, 'img2sdat.py')):
+        tool = local_tool
+        print('using bundled img2sdat:', tool)
+    elif not os.path.exists(os.path.join(tool, 'img2sdat.py')):
         os.makedirs(tool, exist_ok=True)
         for f in ('img2sdat.py', 'blockimgdiff.py', 'sparse_img.py', 'rangelib.py', 'common.py'):
             sh(['curl', '-fsSL', '-o', os.path.join(tool, f),
