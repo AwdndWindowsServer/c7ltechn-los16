@@ -28,6 +28,11 @@ jobs:
           # Our distro gcc is newer than Android 4.9, so bypass it.
           sed -i 's#^CC[[:space:]]*=.*gcc-wrapper\.py.*#CC = $(REAL_CC)#' ksrc/Makefile
           grep -n 'REAL_CC' ksrc/Makefile | head
+          echo "==== secgetspf refs ===="
+          grep -rn 'secgetspf' ksrc --include='Makefile*' --include='*.mk' 2>/dev/null | head -20 || true
+          echo "==== trace include fix ===="
+          sed -i 's|^obj-$(CONFIG_RNDIS_IPA) += rndis_ipa.o|CFLAGS_rndis_ipa.o := -I$(src)\nobj-$(CONFIG_RNDIS_IPA) += rndis_ipa.o|' ksrc/drivers/net/ethernet/msm/Makefile
+          cat ksrc/drivers/net/ethernet/msm/Makefile | head
           ls ksrc | head
 
       - name: Configure
