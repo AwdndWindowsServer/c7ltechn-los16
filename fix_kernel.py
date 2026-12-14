@@ -56,7 +56,7 @@ else:
 tdir = os.path.join(root, 'include/trace')
 os.makedirs(tdir, exist_ok=True)
 n = 0
-for f in glob.glob(os.path.join(root, '**', '*_trace.h'), recursive=True):
+for f in glob.glob(os.path.join(root, '**', '*trace*.h'), recursive=True):
     d = os.path.dirname(f)
     if os.path.abspath(d) == os.path.abspath(tdir):
         continue
@@ -67,3 +67,10 @@ for f in glob.glob(os.path.join(root, '**', '*_trace.h'), recursive=True):
                    '#define TRACE_INCLUDE_PATH %s' % rel, s, flags=re.M)
         wr(f, s); n += 1
 print('trace include path patched:', n)
+
+# --- u_f.h lives in drivers/usb/gadget/, but android.c pulls f_midi.c in through
+#     a quoted include, so add the directories to the include path.
+for mk in ('drivers/usb/gadget/Makefile',):
+    sub(mk, r'^', 'ccflags-y += -I$(srctree)/drivers/usb/gadget -I$(srctree)/drivers/usb/gadget/function\n', count=1)
+# --- msm_dba.c includes <msm_dba_internal.h> (angle brackets) from its own dir
+sub('drivers/video/msm/msm_dba/Makefile', r'^', 'ccflags-y += -I$(srctree)/drivers/video/msm/msm_dba\n', count=1)
