@@ -181,7 +181,9 @@ def main():
             if not m:
                 continue
             src, dst = m.group(1), m.group(2).rstrip('\\').strip()
-            srcf = os.path.join(a.vendor_repo, src)
+            srcf = os.path.join(a.vendor_repo, 'proprietary', src)
+            if not os.path.exists(srcf):
+                srcf = os.path.join(a.vendor_repo, src)
             if dst.startswith('system/'):
                 tgt = os.path.join(sysroot, dst[len('system/'):])
             elif dst.startswith('$(TARGET_COPY_OUT_VENDOR)/'):
