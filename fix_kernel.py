@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Patch Samsung C7 Oreo (3.18) kernel tree so it builds with modern GCC."""
+import os, re, sys, glob
+
+root = sys.argv[1] if len(sys.argv) > 1 else 'ksrc'
+
+def rd(p):
+    return open(p, encoding='utf-8', errors='surrogateescape').read()
+
+def wr(p, s):
+    open(p, 'w', encoding='utf-8', errors='surrogateescape').write(s)
+
+def sub(rel, pat, rep, count=0, flags=0):
+    p = os.path.join(root, rel)
+    if not os.path.exists(p):
+        print('MISS', rel); return
+    s = rd(p)
+    s2, n = re.subn(pat, rep, s, count=count, flags=flags)
+    if n:
+        wr(p, s2); print('PATCH', rel, n)
+    else:
+        print('NOMATCH', rel, pat[:60])
+
+# --- secgetspf (Samsung build-config helper, not present in the source drop)
+sub('net/wireless/Makefile',
+    r'\$\(shell secgetspf SEC_PRODUCT_FEATURE_WLAN_SUPPORT_MOBILEAP_WIFISHARING_LITE\)',
+    '$(shell echo)')
+
+# --- rndis trace header include
+sub('drivers/net/ethernet/msm/Makefile',
+    r'^obj-\$\(CONFIG_RNDIS_IPA\) \+= rndis_ipa\.o',
+    'CFLAGS_rndis_ipa.o := -I$(src)\nobj-$(CONFIG_RNDIS_IPA) += rndis_ipa.o',
+    flags=re.M)
+
+# --- ipa trace header include
+for m in ('drivers/platform/msm/ipa/ipa_v2/Makefile', 'drivers/platform/msm/ipa/ipa_v3/Makefile'):
+    sub(m, r'^(ipat-y := ipa\.o|ipa-y := ipa\.o)',
+        r'CFLAGS_ipa.o := -I$(src)\n\1', flags=re.M)
+
+# --- prima nv template: sizeof(uint16) added to an extern-object address is not
+#     a compile-time constant for GCC >= 6. Use the plain field address instead.
+p = os.path.join(root, 'drivers/net/wireless/prima/CORE/VOSS/src/wlan_nv_template_builtin.c')
+if os.path.exists(p):
+    s = rd(p)
+    s2 = re.sub(r'\(\s*\(char \*\)&\(([^()]+)\)\s*\+\s*sizeof\(uint16\)\s*\)', r'(char *)&(\1)', s)
+    if s2 != s:
+        wr(p, s2); print('PATCH prima nv sizeof')
+    else:
+        print('NOMATCH prima nv sizeof')
+else:
+    print('MISS prima nv')
+
+# --- <trace/define_trace.h> emits `#include "./<name>_trace.h"`, which is
+#     resolved relative to include/trace/. Put every *_trace.h there as a symlink.
+tdir = os.path.join(root, 'include/trace')
+os.makedirs(tdir, exist_ok=True)
+n = 0
+for f in glob.glob(os.path.join(root, '**', '*_trace.h'), recursive=True):
+    base = os.path.basename(f)
+    if os.path.dirname(f) == tdir:
+        continue
+    dst = os.path.join(tdir, base)
+    if os.path.lexists(dst):
+        continue
+    rel = os.path.relpath(f, tdir)
+    try:
+        os.symlink(rel, dst); n += 1
+    except OSError as e:
+        print('symlink fail', base, e)
+print('trace symlinks:', n)
