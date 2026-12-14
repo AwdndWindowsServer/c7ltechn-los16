@@ -17,7 +17,8 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-aarch64-linux-gnu bc bison flex libssl-dev zip unzip cpio gzip python3 make
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu bc bison flex libssl-dev zip unzip cpio gzip python3 python2 make
+          sudo ln -sf /usr/bin/python2 /usr/local/bin/python2 || true
 
       - name: Fetch kernel source
         run: |
@@ -34,7 +35,10 @@ jobs:
         run: |
           cd ksrc
           set -o pipefail
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-mno-android -Wno-error" HOSTCFLAGS="-Wno-error" -j$(nproc) Image.gz-dtb 2>&1 | tail -80
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            KCFLAGS="-mno-android -Wno-error" \
+            HOSTCFLAGS="-fcommon -Wno-error" \
+            -j$(nproc) Image.gz-dtb 2>&1 | tail -80
 
       - name: Collect
         if: always()
