@@ -197,8 +197,15 @@ def main():
                 print('missing source', srcf)
                 continue
             os.makedirs(os.path.dirname(tgt), exist_ok=True)
-            shutil.copy2(srcf, tgt)
-            n += 1
+            if os.path.islink(tgt):
+                os.unlink(tgt)
+            elif os.path.isdir(tgt) and not os.path.islink(tgt):
+                shutil.rmtree(tgt)
+            try:
+                shutil.copy2(srcf, tgt)
+                n += 1
+            except OSError as e:
+                print('copy failed', srcf, '->', tgt, ':', e)
         print('copied %d proprietary files' % n)
         if unknown:
             print('unknown destinations:', len(unknown), unknown[:10])
