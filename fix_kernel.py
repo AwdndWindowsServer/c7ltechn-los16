@@ -74,3 +74,14 @@ for mk in ('drivers/usb/gadget/Makefile',):
     sub(mk, r'^', 'ccflags-y += -I$(srctree)/drivers/usb/gadget -I$(srctree)/drivers/usb/gadget/function\n', count=1)
 # --- msm_dba.c includes <msm_dba_internal.h> (angle brackets) from its own dir
 sub('drivers/video/msm/msm_dba/Makefile', r'^', 'ccflags-y += -I$(srctree)/drivers/video/msm/msm_dba\n', count=1)
+
+# --- C7 DT fstab marks /system as fsmgr_flags "wait,verify". Android 9's
+#     first-stage init mounts /system through this node; our image has no
+#     dm-verity metadata, so switch the flag to plain "wait".
+n_dts = 0
+for f in glob.glob(os.path.join(root, 'arch/arm64/boot/dts/samsung/msm8953/msm8953-sec-c7lte_chn-r*.dts')):
+    s2 = rd(f)
+    if 'fsmgr_flags = "wait,verify"' in s2:
+        wr(f, s2.replace('fsmgr_flags = "wait,verify"', 'fsmgr_flags = "wait"'))
+        n_dts += 1
+print('dts verity flag patched:', n_dts)

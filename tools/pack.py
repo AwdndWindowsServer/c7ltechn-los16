@@ -102,6 +102,10 @@ def patch_ramdisk(bdir, log=print):
         log('--- %s ---' % f)
         keep = patch_fstab_text(f, log)
         log('\n'.join(keep))
+    vs = os.path.join(rdir, 'vendor')
+    if not os.path.lexists(vs):
+        os.symlink('/system/vendor', vs)
+        log('ramdisk: added /vendor -> /system/vendor symlink')
     sh(['sh', '-c', 'cd %s && find . | cpio -o -H newc --quiet | gzip -9 > %s.new' % (rdir, rd)])
     os.replace(rd + '.new', rd)
     return fstabs
@@ -231,8 +235,11 @@ def main():
                 st = ln.strip()
                 if not st or st.startswith('#'):
                     keep.append(ln); continue
-                if re.search(r'by-name/(cust|persist|persistents)\b', st):
+                if re.search(r'by-name/(cust|persist|persistents|config|dsp|modem)\b', st):
                     print('  drop:', st[:100]); continue
+                ln = ln.replace('/devices/soc/7864900.sdhci', '/devices/soc/7824900.sdhci')
+                ln = ln.replace('/devices/platform/soc/7864900.sdhci', '/devices/platform/soc/7824900.sdhci')
+                st = ln.strip()
                 parts = st.split()
                 if len(parts) >= 2 and parts[1] == '/vendor':
                     print('  drop vendor mount:', st[:100]); continue
