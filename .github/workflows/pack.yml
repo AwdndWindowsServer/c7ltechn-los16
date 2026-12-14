@@ -1,0 +1,72 @@
+name: Pack C7 LOS16 ROM
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: 'Kernel workflow run id (empty = latest successful)'
+        default: ''
+      release_name:
+        description: 'name suffix for the zip'
+        default: 'test1'
+
+jobs:
+  pack:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk
+        run: |
+          sudo swapoff -a || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift || true
+          df -h
+
+      - name: Deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq brotli e2fsprogs zip unzip curl python3 rsync
+
+      - name: Download kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RID="${{ inputs.kernel_run_id }}"
+          if [ -z "$RID" ]; then
+            RID=$(gh run list -w kernel.yml -s success -L1 --json databaseId -q '.[0].databaseId')
+          fi
+          echo "kernel run=$RID"
+          gh run download "$RID" -n c7-linux318 -D kout
+          ls -la kout
+
+      - name: Download donor and vendor
+        run: |
+          curl -fsSL -o donor.zip "https://b4.timschumi.net/lineage-archive/lineage-16.0-20200407-nightly-mido-signed.zip"
+          sha256sum donor.zip
+          curl -fsSL -o vendor.tar.gz "https://codeload.github.com/tunasahinn/vendor_samsung_c7ltechn/tar.gz/refs/heads/c7ltezc-user-8.0.0-R16NW-C7000ZCS3CRJ1-release-keys-Thu-Oct-11-09-40-33-KST-2018"
+          mkdir -p vrepo && tar xzf vendor.tar.gz -C vrepo --strip-components=1
+          ls vrepo | head
+
+      - name: Pack
+        run: |
+          sudo python3 tools/pack.py \
+            --donor donor.zip --vendor-repo vrepo \
+            --kernel kout/Image.gz-dtb \
+            --workdir packwork --outdir out \
+            --release-name "${{ inputs.release_name }}" 2>&1 | tee pack.log
+
+      - name: Collect
+        if: always()
+        run: |
+          cp pack.log out/ 2>/dev/null || true
+          ls -la out
+          sha256sum out/* 2>/dev/null | tee out/SHA256SUMS
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-los16-pack
+          path: out/*
