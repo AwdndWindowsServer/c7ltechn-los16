@@ -50,21 +50,20 @@ if os.path.exists(p):
 else:
     print('MISS prima nv')
 
-# --- <trace/define_trace.h> emits `#include "./<name>_trace.h"`, which is
-#     resolved relative to include/trace/. Put every *_trace.h there as a symlink.
+# --- <trace/define_trace.h> emits `#include "<TRACE_INCLUDE_PATH>/<file>.h"`,
+#     resolved relative to include/trace/. Vendor headers that use
+#     `#define TRACE_INCLUDE_PATH .` therefore need the real relative path.
 tdir = os.path.join(root, 'include/trace')
 os.makedirs(tdir, exist_ok=True)
 n = 0
 for f in glob.glob(os.path.join(root, '**', '*_trace.h'), recursive=True):
-    base = os.path.basename(f)
-    if os.path.dirname(f) == tdir:
+    d = os.path.dirname(f)
+    if os.path.abspath(d) == os.path.abspath(tdir):
         continue
-    dst = os.path.join(tdir, base)
-    if os.path.lexists(dst):
-        continue
-    rel = os.path.relpath(f, tdir)
-    try:
-        os.symlink(rel, dst); n += 1
-    except OSError as e:
-        print('symlink fail', base, e)
-print('trace symlinks:', n)
+    rel = os.path.relpath(d, tdir)
+    s = rd(f)
+    if re.search(r'^#define[ \t]+TRACE_INCLUDE_PATH[ \t]+\.\s*$', s, re.M):
+        s = re.sub(r'^#define[ \t]+TRACE_INCLUDE_PATH[ \t]+\.\s*$',
+                   '#define TRACE_INCLUDE_PATH %s' % rel, s, flags=re.M)
+        wr(f, s); n += 1
+print('trace include path patched:', n)
