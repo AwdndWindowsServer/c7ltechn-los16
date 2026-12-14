@@ -1,0 +1,73 @@
+name: Inspect donor vendor and ramdisk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq brotli e2fsprogs zip unzip curl cpio gzip
+
+      - name: Download donor
+        run: |
+          curl -fsSL -o donor.zip "https://b4.timschumi.net/lineage-archive/lineage-16.0-20200407-nightly-mido-signed.zip"
+
+      - name: Unpack
+        run: |
+          mkdir -p d && cd d
+          unzip -o ../donor.zip >/dev/null
+          brotli -d -o vendor.new.dat vendor.new.dat.br
+          python3 ../tools/sdat2img.py vendor.transfer.list vendor.new.dat vendor.img 2>&1 | tail -2
+          ls -l vendor.img boot.img
+
+      - name: Vendor fstab and etc
+        run: |
+          cd d
+          mkdir -p ../v
+          sudo mount -o loop,ro vendor.img ../v
+          echo "==== vendor root ===="
+          ls ../v | head -30
+          echo "==== vendor etc fstab ===="
+          sudo find ../v -maxdepth 3 -name 'fstab*' -o -maxdepth 3 -name '*.rc' | head -30
+          for f in $(sudo find ../v -maxdepth 3 -name 'fstab*'); do echo "--- $f"; sudo cat "$f"; done
+          echo "==== vendor build.prop treble ===="
+          sudo grep -iE 'treble|vndk|ro.hardware|ro.product|ro.build' ../v/build.prop 2>/dev/null | head -20
+          echo "==== init.rc in vendor ===="
+          sudo ls ../v/etc/init 2>/dev/null | head
+          sudo umount ../v || true
+
+      - name: System build.prop treble
+        run: |
+          cd d
+          brotli -d -o system.new.dat system.new.dat.br
+          python3 ../tools/sdat2img.py system.transfer.list system.new.dat system.img 2>&1 | tail -1
+          mkdir -p ../m && sudo mount -o loop,ro system.img ../m
+          echo "==== treble props ===="
+          sudo grep -iE 'treble|vndk|hardware' ../m/build.prop || true
+          echo "==== root dirs ===="
+          sudo ls -la ../m | head -30
+          echo "==== vendor symlink ===="
+          sudo ls -la ../m/vendor
+          echo "==== system/etc fstab? ===="
+          sudo find ../m -maxdepth 3 -name 'fstab*' | head
+          sudo umount ../m || true
+
+      - name: Boot ramdisk
+        run: |
+          cd d
+          python3 ../tools/bootimg.py unpack boot.img /tmp/bd
+          head -c2 /tmp/bd/ramdisk | xxd
+          mkdir -p /tmp/rd
+          (gzip -dc /tmp/bd/ramdisk 2>/dev/null || cat /tmp/bd/ramdisk) | (cd /tmp/rd && cpio -idm --quiet)
+          echo "==== ramdisk ===="
+          ls -la /tmp/rd | head -30
+          echo "==== ramdisk fstab ===="
+          find /tmp/rd -maxdepth 3 -name 'fstab*' | head
+          for f in $(find /tmp/rd -maxdepth 3 -name 'fstab*'); do echo "--- $f"; cat "$f"; done
