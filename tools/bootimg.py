@@ -12,8 +12,10 @@ usage:
 import argparse, hashlib, os, struct, sys
 
 BOOT_MAGIC = b'ANDROID!'
-HDR_FMT = '<8s10I16s512s8I1024s'
+HDR_FMT = '<8s10I16s512s32s1024s'
 HDR_SIZE = struct.calcsize(HDR_FMT)   # 1632
+ID_OFF = 8 + 10*4 + 16 + 512           # 576
+
 
 def unpack(img_path, outdir):
     data = open(img_path, 'rb').read()
@@ -48,11 +50,12 @@ def unpack(img_path, outdir):
                 ramdisk_offset=hex(raddr - ((kaddr - 0x8000) if kaddr >= 0x8000 else 0)),
                 tags_offset=hex(taddr - ((kaddr - 0x8000) if kaddr >= 0x8000 else 0)),
                 total_size=len(data),
-                tail=data[-32:].decode('latin1'))
+                tail=repr(data[-32:]))
     open(os.path.join(outdir, 'info.txt'), 'w').write(
         '\n'.join('%s = %s' % kv for kv in info.items()) + '\n')
     for k, v in info.items():
         print('%s = %s' % (k, v))
+
 
 def pack(app):
     kdata = open(app.kernel, 'rb').read()
@@ -66,23 +69,17 @@ def pack(app):
     cmdline = app.cmdline.encode()
     if len(cmdline) > 511:
         sys.exit('cmdline too long')
-    hdr = struct.pack(HDR_FMT, BOOT_MAGIC, len(kdata), kaddr, len(rdata), raddr,
-                      0, 0, taddr, pagesize, 0, app.os_version,
-                      b'', cmdline, b'\0'*32,
-                      app.extra_cmdline.encode()[:1023])
+    hdr = bytearray(struct.pack(HDR_FMT, BOOT_MAGIC, len(kdata), kaddr, len(rdata), raddr,
+                                0, 0, taddr, pagesize, 0, app.os_version,
+                                b'', cmdline, b'\0'*32, app.extra_cmdline.encode()[:1023]))
+    sha = hashlib.sha1()
+    sha.update(bytes(hdr))          # id field is currently zeroed
+    sha.update(kdata)
+    sha.update(rdata)
+    hdr[ID_OFF:ID_OFF+32] = sha.digest()
     pad = lambda n: b'\0' * (pages(n) - n)
-    sha = hashlib.sha1()
-    sha.update(hdr[:HDR_SIZE-32-1024-4*8]) if False else None
-    # id = sha1(header without id/extra? ) -- standard: sha1 over header up to id,
-    # then kernel, ramdisk, second. We keep it simple and standard-ish.
-    hdr_wo_id = hdr[:64] + b'\0'*32 + hdr[96:]
-    sha = hashlib.sha1()
-    sha.update(hdr_wo_id[:64])
-    sha.update(kdata); sha.update(rdata)
-    digest = sha.digest()
-    hdr = hdr[:64] + digest + hdr[96:]
     out = bytearray()
-    out += hdr + b'\0' * (pages(HDR_SIZE) - HDR_SIZE)
+    out += bytes(hdr) + b'\0' * (pages(HDR_SIZE) - HDR_SIZE)
     out += kdata + pad(len(kdata))
     out += rdata + pad(len(rdata))
     if app.append_seandroid:
@@ -90,6 +87,7 @@ def pack(app):
     open(app.output, 'wb').write(bytes(out))
     print('wrote %s (%d bytes) kernel=%d ramdisk=%d pagesize=%d' % (
         app.output, len(out), len(kdata), len(rdata), pagesize))
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -109,6 +107,7 @@ def main():
     a = p.parse_args()
     if a.cmd == 'unpack': unpack(a.img, a.outdir)
     elif a.cmd == 'pack': pack(a)
+
 
 if __name__ == '__main__':
     main()

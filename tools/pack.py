@@ -66,6 +66,48 @@ def resize_img(img, size):
     sh(['e2fsck', '-fy', img], check=False)
 
 
+def patch_fstab_text(path, log=print):
+    lines = open(path, errors='ignore').read().splitlines()
+    keep = []
+    changed = False
+    for ln in lines:
+        st = ln.strip()
+        if not st or st.startswith('#'):
+            keep.append(ln); continue
+        if re.search(r'by-name/(cust|persist|persistents)\b', st):
+            log('  drop:', st[:100]); changed = True; continue
+        parts = st.split()
+        if len(parts) >= 2 and parts[1] == '/vendor':
+            log('  drop vendor mount:', st[:100]); changed = True; continue
+        keep.append(ln)
+    if changed or True:
+        open(path, 'w').write('\n'.join(keep) + '\n')
+    return keep
+
+
+def patch_ramdisk(bdir, log=print):
+    rd = os.path.join(bdir, 'ramdisk')
+    rdir = os.path.join(bdir, 'ramdisk_dir')
+    if os.path.exists(rdir):
+        shutil.rmtree(rdir)
+    os.makedirs(rdir, exist_ok=True)
+    head = open(rd, 'rb').read(2)
+    if head == b'\x1f\x8b':
+        sh(['sh', '-c', 'gzip -dc %s | (cd %s && cpio -idm --quiet)' % (rd, rdir)])
+    else:
+        sh(['sh', '-c', '(cd %s && cpio -idm --quiet < %s)' % (rdir, rd)])
+    fstabs = sorted(glob.glob(os.path.join(rdir, '**', 'fstab*'), recursive=True))
+    log('ramdisk fstab files: %s' % fstabs)
+    for f in fstabs:
+        log('--- %s ---' % f)
+        keep = patch_fstab_text(f, log)
+        log('\n'.join(keep))
+    sh(['sh', '-c', 'cd %s && find . | cpio -o -H newc --quiet | gzip -9 > %s.new' % (rdir, rd)])
+    os.replace(rd + '.new', rd)
+    return fstabs
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--donor', required=True, help='mido LOS16 zip')
@@ -172,6 +214,10 @@ def main():
             print('props patched:', prop)
 
         # ---- fstab: drop entries for partitions C7 does not have
+        bp = os.path.join(sysroot, 'build.prop')
+        if os.path.exists(bp):
+            print('treble props:', [l for l in open(bp, errors='ignore').read().splitlines()
+                                    if re.search(r'treble|vndk|vendor|hardware', l)])
         fstabs = []
         for base in (sysroot, vendor_root):
             for pat in ('etc/fstab*', 'rootdir/etc/fstab*', 'vendor/etc/fstab*'):
@@ -228,6 +274,7 @@ def main():
     sh(['python3', BOOTIMG, 'unpack', donor_boot, donor_bootdir])
     info = dict(l.strip().split(' = ', 1) for l in open(os.path.join(donor_bootdir, 'info.txt')) if ' = ' in l)
     print('donor boot info:', info)
+    rd_fstabs = patch_ramdisk(donor_bootdir)
     boot_out = os.path.join(work, 'boot.img')
     sh(['python3', BOOTIMG, 'pack',
         '--kernel', a.kernel,
@@ -237,8 +284,8 @@ def main():
         '--pagesize', '2048',
         '--base', '0x80000000',
         '--kernel-offset', '0x8000',
-        '--ramdisk-offset', '0x01000000',
-        '--tags-offset', '0x100',
+        '--ramdisk-offset', '0x02000000',
+        '--tags-offset', '0x01e00000',
         '--os-version', '0x09000000',
         '--append-seandroid'])
 
