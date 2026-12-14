@@ -1,0 +1,75 @@
+name: Inspect mido LOS16 donor
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq brotli e2fsprogs zip unzip curl
+
+      - name: Download donor
+        run: |
+          curl -fsSL -o donor.zip "https://b4.timschumi.net/lineage-archive/lineage-16.0-20200407-nightly-mido-signed.zip"
+          ls -l donor.zip
+
+      - name: List donor entries
+        run: unzip -l donor.zip | head -80
+
+      - name: Extract and convert
+        run: |
+          mkdir -p d && cd d
+          unzip -o ../donor.zip >/dev/null
+          echo "==== transfer list head ===="
+          head -1 system.transfer.list
+          brotli -d -o system.new.dat system.new.dat.br
+          ls -l system.new.dat system.transfer.list
+          python3 ../tools/sdat2img.py system.transfer.list system.new.dat system.img 2>&1 | tail -5
+          ls -l system.img
+          for v in vendor cust; do :; done
+          for f in system.new.dat.br vendor.new.dat.br product.new.dat.br; do
+            [ -f "$f" ] && { brotli -d -o "${f%.br}" "$f" && echo "decompressed $f"; }
+          done
+          for t in vendor.transfer.list product.transfer.list; do [ -f "$t" ] && echo "found $t ($(head -1 $t))"; done
+          ls -la
+
+      - name: Mount system and inspect
+        run: |
+          cd d
+          mkdir -p ../mnt
+          sudo mount -o loop,ro system.img ../mnt
+          echo "==== root ===="
+          ls -la ../mnt | head -40
+          echo "==== build.prop locations ===="
+          sudo find ../mnt -maxdepth 3 -name 'build.prop' | head
+          echo "==== fstab ===="
+          sudo find ../mnt -maxdepth 4 -name 'fstab*' | head
+          echo "==== vendor ===="
+          ls -la ../mnt/vendor 2>/dev/null | head -20
+          ls -la ../mnt/system/vendor 2>/dev/null | head -20
+          echo "==== updater-script ===="
+          cat META-INF/com/google/android/updater-script | head -60
+          echo "==== vendor transfer list ===="
+          ls -l vendor.* 2>/dev/null || true
+          sudo umount ../mnt || true
+
+      - name: Dump props and fstab
+        run: |
+          cd d
+          mkdir -p ../mnt
+          sudo mount -o loop,ro system.img ../mnt
+          echo "==== build.prop ===="
+          sudo cat ../mnt/build.prop 2>/dev/null | head -40
+          sudo cat ../mnt/system/build.prop 2>/dev/null | head -40
+          echo "==== fstab files ===="
+          for f in $(sudo find ../mnt -maxdepth 4 -name 'fstab*'); do echo "--- $f"; sudo cat "$f"; done
+          echo "==== vold / fstab in ramdisk? (boot.img) ===="
+          ls -l boot.img
+          sudo umount ../mnt || true
