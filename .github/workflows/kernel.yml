@@ -24,6 +24,10 @@ jobs:
         run: |
           curl -fsSL -o kernel.tar.gz "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo"
           mkdir -p ksrc && tar xzf kernel.tar.gz -C ksrc --strip-components=1
+          # The QCOM gcc-wrapper turns any compiler warning into a hard error.
+          # Our distro gcc is newer than Android 4.9, so bypass it.
+          sed -i 's#^CC[[:space:]]*=.*gcc-wrapper\.py.*#CC = $(REAL_CC)#' ksrc/Makefile
+          grep -n 'REAL_CC' ksrc/Makefile | head
           ls ksrc | head
 
       - name: Configure
