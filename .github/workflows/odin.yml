@@ -1,0 +1,56 @@
+name: Make C7 Odin tar.md5
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack_run_id:
+        description: 'pack workflow run id'
+        required: true
+      tag:
+        description: 'release tag'
+        default: 'los16-c7ltechn-test1'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  odin:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq brotli unzip android-sdk-libsparse-utils
+      - name: Download pack artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ inputs.pack_run_id }}" -n c7-los16-pack -D out
+          ls -la out
+      - name: Build odin tar
+        run: |
+          set -e
+          mkdir -p work tarroot
+          cd work
+          unzip -o ../out/lineage-16.0-c7ltechn-*.zip
+          ls -la
+          brotli -d -o system.new.dat system.new.dat.br
+          python3 ../tools/sdat2img.py system.transfer.list system.new.dat system.img
+          ls -l system.img
+          img2simg system.img system.img.ext4
+          cp boot.img system.img.ext4 ../tarroot/
+          cd ../tarroot
+          tar -H ustar -c boot.img system.img.ext4 > ../c7-los16-odin.tar
+          cd ..
+          md5sum -t c7-los16-odin.tar >> c7-los16-odin.tar
+          mv c7-los16-odin.tar c7-los16-odin.tar.md5
+          ls -l c7-los16-odin.tar.md5
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.tag }}" c7-los16-odin.tar.md5 --clobber
+          gh release view "${{ inputs.tag }}" --json assets -q '.assets[].name'
