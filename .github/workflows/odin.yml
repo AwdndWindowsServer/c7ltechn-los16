@@ -9,6 +9,9 @@ on:
       tag:
         description: 'release tag'
         default: 'los16-c7ltechn-test1'
+      sysname:
+        description: 'system image filename inside tar (system.img.ext4 or system.img)'
+        default: 'system.img.ext4'
 
 permissions:
   contents: write
@@ -40,10 +43,10 @@ jobs:
           brotli -d -o system.new.dat system.new.dat.br
           python3 ../tools/sdat2img.py system.transfer.list system.new.dat system.img
           ls -l system.img
-          img2simg system.img system.img.ext4
-          cp boot.img system.img.ext4 ../tarroot/
+          img2simg system.img "${{ inputs.sysname }}"
+          cp boot.img "${{ inputs.sysname }}" ../tarroot/
           cd ../tarroot
-          tar -H ustar -c boot.img system.img.ext4 > ../c7-los16-odin.tar
+          tar -H ustar -c boot.img "${{ inputs.sysname }}" > ../c7-los16-odin.tar
           cd ..
           md5sum -t c7-los16-odin.tar >> c7-los16-odin.tar
           mv c7-los16-odin.tar c7-los16-odin.tar.md5
