@@ -39,13 +39,7 @@ jobs:
       - name: Enable fbcon (debug console)
         run: |
           cd ksrc
-          cat >> .config <<'XEOF'
-CONFIG_VT=y
-CONFIG_VT_CONSOLE=y
-CONFIG_FRAMEBUFFER_CONSOLE=y
-CONFIG_FONT_8x16=y
-CONFIG_FONT_8x8=y
-XEOF
+          printf 'CONFIG_VT=y\nCONFIG_VT_CONSOLE=y\nCONFIG_FRAMEBUFFER_CONSOLE=y\nCONFIG_FONT_8x16=y\nCONFIG_FONT_8x8=y\n' >> .config
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig >/dev/null
           grep -E 'CONFIG_(VT|VT_CONSOLE|FRAMEBUFFER_CONSOLE|FONT_8x16)=' .config || true
 
