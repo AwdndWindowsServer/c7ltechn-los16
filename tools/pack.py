@@ -337,8 +337,9 @@ ui_print("Installation complete.");
     shutil.copy2(dat + '.br', os.path.join(zdir, 'system.new.dat.br'))
     shutil.copy2(os.path.join(sdat, 'system.transfer.list'), os.path.join(zdir, 'system.transfer.list'))
     shutil.copy2(boot_out, os.path.join(zdir, 'boot.img'))
+    open(os.path.join(zdir, 'system.patch.dat'), 'wb').close()
     zname = os.path.join(out, 'lineage-16.0-c7ltechn-%s.zip' % a.release_name)
-    sh(['zip', '-r', '-9', zname, 'META-INF', 'system.new.dat.br', 'system.transfer.list', 'boot.img'], cwd=zdir)
+    sh(['zip', '-r', '-9', zname, 'META-INF', 'system.new.dat.br', 'system.transfer.list', 'system.patch.dat', 'boot.img'], cwd=zdir)
     shutil.copy2(boot_out, os.path.join(out, 'boot.img'))
     print('DONE', zname, os.path.getsize(zname))
 
