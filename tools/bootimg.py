@@ -76,7 +76,7 @@ def pack(app):
     sha.update(bytes(hdr))          # id field is currently zeroed
     sha.update(kdata)
     sha.update(rdata)
-    hdr[ID_OFF:ID_OFF+32] = sha.digest()
+    hdr[ID_OFF:ID_OFF+32] = sha.digest() + b'\0' * (32 - len(sha.digest()))
     pad = lambda n: b'\0' * (pages(n) - n)
     out = bytearray()
     out += bytes(hdr) + b'\0' * (pages(HDR_SIZE) - HDR_SIZE)
