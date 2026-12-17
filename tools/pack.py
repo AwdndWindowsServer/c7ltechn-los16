@@ -19,7 +19,7 @@ C7_PARTITIONS = {'boot', 'recovery', 'system', 'userdata', 'cache', 'efs',
 C7_STOCK_CMDLINE = ('console=null androidboot.hardware=qcom msm_rtb.filter=0x237 '
                     'ehci-hcd.park=3 androidboot.bootdevice=7824900.sdhci '
                     'lpm_levels.sleep_disabled=1 androidboot.selinux=permissive '
-                    'console=tty0 ignore_loglevel loglevel=7')
+                    'console=tty0 ignore_loglevel loglevel=7 sec_debug.enable=1 sec_debug.enable_user=1')
 
 
 def sh(cmd, cwd=None, check=True):
