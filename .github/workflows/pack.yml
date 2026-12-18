@@ -43,7 +43,10 @@ jobs:
 
       - name: Download donor and vendor
         run: |
-          curl -fsSL -o donor.zip "https://b4.timschumi.net/lineage-archive/lineage-16.0-20200407-nightly-mido-signed.zip"
+          if ! curl -fsSL -o donor.zip "https://b4.timschumi.net/lineage-archive/lineage-16.0-20200407-nightly-mido-signed.zip"; then
+            echo "primary donor mirror failed; fallback to SourceForge Pie4mido"
+            curl -fsSL -o donor.zip "https://downloads.sourceforge.net/project/pie4mido/pie_mido/lineage-16.0-20200602-UNOFFICIAL-mido.zip"
+          fi
           sha256sum donor.zip
           curl -fsSL -o vendor.tar.gz "https://codeload.github.com/tunasahinn/vendor_samsung_c7ltechn/tar.gz/refs/heads/c7ltezc-user-8.0.0-R16NW-C7000ZCS3CRJ1-release-keys-Thu-Oct-11-09-40-33-KST-2018"
           mkdir -p vrepo && tar xzf vendor.tar.gz -C vrepo --strip-components=1
