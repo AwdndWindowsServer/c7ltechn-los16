@@ -90,6 +90,21 @@ jobs:
           ls -la $GITHUB_WORKSPACE/kout
           cp $GITHUB_WORKSPACE/kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
           ls -la device/samsung/c7ltechn
+      - name: Disable generated_kernel_includes
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          f=vendor/lineage/build/soong/Android.bp
+          python3 - "$f" <<'PYEOF'
+          import re,sys
+          p=sys.argv[1]
+          s=open(p).read()
+          s=re.sub(r'\n\s*cmd:\s*"[^"]*",', '', s)
+          s=re.sub(r'\n\s*dep_root:\s*"[^"]*",', '', s)
+          s=re.sub(r'\n\s*dep_files:\s*\[[^\]]*\],', '', s)
+          open(p,'w').write(s)
+          PYEOF
+          grep -n 'generated_kernel_includes' -A6 $f
+
       - name: Build ROM
         timeout-minutes: 300
         run: |
