@@ -85,3 +85,12 @@ for f in glob.glob(os.path.join(root, 'arch/arm64/boot/dts/samsung/msm8953/msm89
         wr(f, s2.replace('fsmgr_flags = "wait,verify"', 'fsmgr_flags = "wait"'))
         n_dts += 1
 print('dts verity flag patched:', n_dts)
+
+# --- C7: sec_debug_summary_set_rtb_info() stores 64-bit values at a
+#     non-8-aligned offset (0x142c) inside the SMEM ioremap, which is Device
+#     memory -> alignment fault (ESR 0x96000061) in pid 1 at 0.69s -> panic
+#     -> watchdog reset loop.  Skip that call.
+sub('drivers/debug/sec_debug_summary.c',
+    r'^\tsec_debug_summary_set_rtb_info\(secdbg_apss\);',
+    r'\t/* C7 ROM: unaligned SMEM store causes alignment fault; skipped */',
+    flags=re.M)
