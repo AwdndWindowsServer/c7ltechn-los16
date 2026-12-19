@@ -1,4 +1,4 @@
-name: Build C7 LOS16 (source)
+name: Build C7 LOS16 (source, clean)
 
 on:
   workflow_dispatch:
@@ -6,20 +6,64 @@ on:
       release_name:
         description: 'release tag suffix'
         default: 'v1'
-      kernel_run_id:
-        description: 'kernel workflow run id (empty = latest successful)'
-        default: ''
       publish:
         description: 'publish release'
         default: '1'
 
 jobs:
+  kernel:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu bc bison flex libssl-dev zip unzip cpio gzip python3 python2 make
+      - name: Fetch kernel source
+        run: |
+          curl -fsSL -o kernel.tar.gz "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo"
+          mkdir -p ksrc && tar xzf kernel.tar.gz -C ksrc --strip-components=1
+          sed -i 's#^CC[[:space:]]*=.*gcc-wrapper\.py.*#CC = $(REAL_CC)#' ksrc/Makefile
+          python3 fix_kernel.py ksrc
+      - name: Configure
+        run: |
+          cd ksrc
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- c7lte_chn_open_defconfig
+          printf 'CONFIG_VT=y\nCONFIG_VT_CONSOLE=y\nCONFIG_FRAMEBUFFER_CONSOLE=y\nCONFIG_FONT_8x16=y\nCONFIG_FONT_8x8=y\n' >> .config
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig >/dev/null
+      - name: Build kernel
+        run: |
+          cd ksrc
+          set +e
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            KCFLAGS="-Wno-error" HOSTCFLAGS="-fcommon -Wno-error" \
+            -j$(nproc) Image.gz-dtb > ../kbuild.log 2>&1
+          rc=$?
+          echo "make exit=$rc"
+          grep -nE 'error:|Error [0-9]|undefined reference|No such file' ../kbuild.log | head -40
+          tail -20 ../kbuild.log
+          exit $rc
+      - name: Collect kernel
+        if: always()
+        run: |
+          mkdir -p out
+          cp ksrc/arch/arm64/boot/Image.gz-dtb out/ 2>/dev/null || true
+          cp kbuild.log out/ 2>/dev/null || true
+          ls -la out
+      - name: Upload kernel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-kernel
+          path: out/*
+
   build:
+    needs: kernel
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-
       - name: Free disk
         run: |
           sudo swapoff -a || true
@@ -27,7 +71,6 @@ jobs:
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
             /usr/local/.ghcup /usr/local/share/chromium /opt/microsoft /usr/local/share/powershell || true
           df -h
-
       - name: Deps
         run: |
           sudo apt-get update -qq
@@ -37,19 +80,11 @@ jobs:
             python2 python3 openjdk-8-jdk ccache lz4 2>&1 | tail -3
           echo JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64 >> $GITHUB_ENV
           df -h
-
-      - name: Kernel artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          RID="${{ inputs.kernel_run_id }}"
-          if [ -z "$RID" ]; then
-            RID=$(gh run list -w kernel.yml -s success -L1 --json databaseId -q '.[0].databaseId')
-          fi
-          echo "kernel run=$RID"
-          gh run download "$RID" -n c7-linux318 -D kout
-          ls -la kout
-
+      - name: Download kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: c7-kernel
+          path: kout
       - name: repo init
         run: |
           export PATH=$HOME/bin:$PATH
@@ -67,7 +102,6 @@ jobs:
             <project name="tunasahinn/vendor_samsung_c7ltechn" path="vendor/samsung/c7ltechn" revision="c7ltezc-user-8.0.0-R16NW-C7000ZCS3CRJ1-release-keys-Thu-Oct-11-09-40-33-KST-2018" remote="github" />
           </manifest>
           X
-
       - name: repo sync
         timeout-minutes: 120
         run: |
@@ -75,7 +109,6 @@ jobs:
           cd $GITHUB_WORKSPACE/src
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags 2>&1 | tail -20
           df -h
-
       - name: Place device tree and kernel
         run: |
           cd $GITHUB_WORKSPACE/src
@@ -85,13 +118,11 @@ jobs:
                 device/samsung/c7ltechn/ || true
           cp kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
           ls -la device/samsung/c7ltechn
-
-      - name: Build
+      - name: Build ROM
         timeout-minutes: 300
         run: |
           cd $GITHUB_WORKSPACE/src
           export PATH=$HOME/bin:$PATH
-          export JAVA_HOME=$JAVA_HOME
           export LC_ALL=C
           source build/envsetup.sh
           lunch lineage_c7ltechn-userdebug
@@ -102,7 +133,6 @@ jobs:
           grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' build.log 2>/dev/null | head; true
           tail -40 $GITHUB_WORKSPACE/build.log
           exit $rc
-
       - name: Collect
         if: always()
         run: |
@@ -113,14 +143,12 @@ jobs:
           cp $GITHUB_WORKSPACE/build.log $GITHUB_WORKSPACE/out/ 2>/dev/null || true
           ls -la $GITHUB_WORKSPACE/out
           bash -c 'cd $GITHUB_WORKSPACE/out && sha256sum * 2>/dev/null | tee SHA256SUMS'
-
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: c7-los16-src
           path: out/*
-
       - name: Publish release
         if: ${{ inputs.publish == '1' && success() }}
         env:
