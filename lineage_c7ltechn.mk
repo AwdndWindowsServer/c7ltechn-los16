@@ -18,3 +18,6 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
     PRIVATE_BUILD_DESC="c7ltechn-user 8.0.0 R16NW C7000ZCS3CRJ1 release-keys"
 
 BUILD_FINGERPRINT := "samsung/c7ltechn/c7ltechn:8.0.0/R16NW/C7000ZCS3CRJ1:user/release-keys"
+
+# Non-treble bring-up: no HIDL HALs declared yet
+PRODUCT_ENFORCE_VINTF_MANIFEST := false
