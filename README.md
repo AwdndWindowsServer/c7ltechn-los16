@@ -1,10 +1,11 @@
-# c7ltechn LOS16 port (Samsung Galaxy C7 SM-C7000)
+# c7ltechn — Samsung Galaxy C7 (SM-C7000) LineageOS 16 源码构建
 
-Port of **LineageOS 16.0 (Android 9)** to Samsung Galaxy C7 (`c7ltechn`, msm8953).
+目标：用 **LineageOS 16.0（Android 9）源码**为三星 Galaxy C7（SM-C7000 / c7ltechn，msm8953）构建卡刷包，并在其基础上修好相机。
 
-- Kernel: Samsung stock **3.18.24** (`ai94iq/android_kernel_c7lte`, branch `oreo`, `c7lte_chn_open_defconfig`)
-- Vendor blobs: `tunasahinn/vendor_samsung_c7ltechn` (C7000ZCS3CRJ1)
-- Donor system: LineageOS 16.0 mido `lineage-16.0-20200407-nightly-mido-signed.zip`
-- Recovery for flashing: `c7-flash-tools` (`recovery.tar.md5`, PBRP)
+## 仓库内容
+- `.github/workflows/kernel.yml` — 编译 Samsung 3.18 内核（Image.gz-dtb）
+- `fix_kernel.py` — 内核源码补丁（编译适配 + C7 dts fstab etc.）
+- 设备树 `device/samsung/c7ltechn`、vendor 树、`build-rom.yml` — 见后续提交
 
-Workflow `.github/workflows/kernel.yml` builds the C7 3.18 kernel on GitHub Actions.
+## 已放弃
+- mido（红米 Note 4）移植路线及配套工具（pack/sdat2img/img2sdat/odin/publish 工作流）已删除
