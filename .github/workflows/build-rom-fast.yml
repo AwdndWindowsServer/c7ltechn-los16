@@ -95,6 +95,18 @@ jobs:
           cd $GITHUB_WORKSPACE/src
           mkdir -p khdr
           curl -fsSL "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo" | tar xz -C khdr --strip-components=1
+          python3 - <<'PYEOF'
+          import re
+          p='khdr/include/uapi/media/msm_vidc.h'
+          s=open(p).read()
+          if 'MSM_VIDC_TRANSFER_SMPTE_ST2084' not in s:
+              add = ',\n\tMSM_VIDC_TRANSFER_BT_2020_10 = 14,\n\tMSM_VIDC_TRANSFER_BT_2020_12 = 15,\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
+              s = re.sub(r'(MSM_VIDC_TRANSFER_SRGB\s*=\s*13)\s*,?', lambda m: m.group(1) + add, s, count=1)
+              open(p,'w').write(s)
+              print('patched msm_vidc.h')
+          else:
+              print('msm_vidc.h already patched')
+          PYEOF
           ls khdr | head -5
           python3 - <<'PYEOF'
           p='vendor/lineage/build/soong/Android.bp'
