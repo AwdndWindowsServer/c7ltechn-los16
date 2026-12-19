@@ -116,7 +116,8 @@ jobs:
                 $GITHUB_WORKSPACE/AndroidProducts.mk $GITHUB_WORKSPACE/fstab.qcom $GITHUB_WORKSPACE/init.qcom.rc \
                 $GITHUB_WORKSPACE/manifest.xml $GITHUB_WORKSPACE/compatibility_matrix.xml \
                 device/samsung/c7ltechn/ || true
-          cp kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
+          ls -la $GITHUB_WORKSPACE/kout
+          cp $GITHUB_WORKSPACE/kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
           ls -la device/samsung/c7ltechn
       - name: Build ROM
         timeout-minutes: 300
