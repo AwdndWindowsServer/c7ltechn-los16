@@ -94,3 +94,14 @@ sub('drivers/debug/sec_debug_summary.c',
     r'^\tsec_debug_summary_set_rtb_info\(secdbg_apss\);',
     r'\t/* C7 ROM: unaligned SMEM store causes alignment fault; skipped */',
     flags=re.M)
+
+# --- Modern GCC (>= 7) store-merging turns adjacent u32 stores into one
+#     64-bit store.  Samsung/Qcom ioremap'd SMEM structs are 4-byte aligned,
+#     so the merged store is unaligned; SMEM is mapped Device-nGnRE and
+#     ARM64 faults on unaligned Device accesses (ESR 0x96000061, sec_debug
+#     summary @0.68s, smp2p_init_header @0.80s).  Disable the pass.
+_mk = os.path.join(root, 'Makefile')
+_ms = rd(_mk)
+if '-fno-store-merging' not in _ms:
+    wr(_mk, _ms + '\nKBUILD_CFLAGS += -fno-store-merging\n')
+    print('KBUILD_CFLAGS += -fno-store-merging')
