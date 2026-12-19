@@ -109,6 +109,15 @@ jobs:
           cd $GITHUB_WORKSPACE/src
           repo sync -c -j4 --force-sync --no-clone-bundle --no-tags 2>&1 | tail -20
           df -h
+      - name: Fix vendor blobs
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          f=vendor/samsung/c7ltechn/proprietary/vendor/lib/libchromaflash.so
+          d=vendor/samsung/c7ltechn/proprietary/lib/libchromaflash.so
+          mkdir -p $(dirname $d)
+          if [ -f "$f" ]; then cp -f "$f" "$d"; echo "copied"; else echo "source missing"; fi
+          ls -la "$d" || true
+
       - name: Place device tree and kernel
         run: |
           cd $GITHUB_WORKSPACE/src
