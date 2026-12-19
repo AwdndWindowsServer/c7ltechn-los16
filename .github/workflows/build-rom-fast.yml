@@ -98,12 +98,14 @@ jobs:
           import re,sys
           p=sys.argv[1]
           s=open(p).read()
-          s=re.sub(r'\n\s*cmd:\s*"[^"]*",', '', s)
+          s=re.sub(r'\n\s*cmd:\s*"[^"]*",', '\n    cmd: "true",', s)
+          if 'cmd: "true"' not in s:
+              s=s.replace('name: "generated_kernel_includes",', 'name: "generated_kernel_includes",\n    cmd: "true",', 1)
           s=re.sub(r'\n\s*dep_root:\s*"[^"]*",', '', s)
           s=re.sub(r'\n\s*dep_files:\s*\[[^\]]*\],', '', s)
           open(p,'w').write(s)
           PYEOF
-          grep -n 'generated_kernel_includes' -A6 $f
+          grep -n 'generated_kernel_includes' -A8 $f
 
       - name: Build ROM
         timeout-minutes: 300
