@@ -196,7 +196,8 @@ jobs:
           source build/envsetup.sh
           lunch lineage_c7ltechn-userdebug
           set +e
-          mka -j$(nproc) bacon > $GITHUB_WORKSPACE/build.log 2>&1
+          set -o pipefail
+          mka -j$(nproc) bacon 2>&1 | tee $GITHUB_WORKSPACE/build.log
           rc=$?
           echo "mka exit=$rc"
           grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' build.log 2>/dev/null | head; true

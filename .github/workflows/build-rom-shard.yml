@@ -161,7 +161,7 @@ jobs:
           export LC_ALL=C
           source build/envsetup.sh
           lunch lineage_c7ltechn-userdebug
-          m nothing > $GITHUB_WORKSPACE/init.log 2>&1 || true
+          m nothing 2>&1 | tee $GITHUB_WORKSPACE/init.log || true
           NINJA=$GITHUB_WORKSPACE/src/prebuilts/build-tools/linux-x86/bin/ninja
           [ -x "$NINJA" ] || NINJA=$(command -v ninja || true)
           echo "ninja=$NINJA"
@@ -188,7 +188,8 @@ jobs:
           print('installed targets total', len(outs), 'this shard', len(sel))
           PYEOF
           set +e
-          m $(tr '\n' ' ' < $GITHUB_WORKSPACE/shard_targets.txt) > $GITHUB_WORKSPACE/build-$SHARD.log 2>&1
+          set -o pipefail
+          m $(tr '\n' ' ' < $GITHUB_WORKSPACE/shard_targets.txt) 2>&1 | tee $GITHUB_WORKSPACE/build-$SHARD.log
           rc=$?
           echo "m exit=$rc"
           grep -nE 'error:|Error [0-9]|FAILED' $GITHUB_WORKSPACE/build-$SHARD.log | head -10
