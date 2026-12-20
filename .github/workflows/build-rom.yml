@@ -112,7 +112,12 @@ jobs:
         run: |
           export PATH=$HOME/bin:$PATH
           cd $GITHUB_WORKSPACE/src
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags 2>&1 | tail -20
+          mkdir -p khdr
+          ( curl -fsSL "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo" | tar xz -C khdr --strip-components=1 && echo ok > $GITHUB_WORKSPACE/khdr.done ) &
+          KH=$!
+          repo sync -c -j8 --force-sync --no-clone-bundle --no-tags 2>&1 | tail -20
+          wait $KH || true
+          cat $GITHUB_WORKSPACE/khdr.done 2>/dev/null || echo "kernel tar background failed"
           df -h
       - name: Fix vendor blobs
         run: |
@@ -158,8 +163,6 @@ jobs:
       - name: Kernel headers source
         run: |
           cd $GITHUB_WORKSPACE/src
-          mkdir -p khdr
-          curl -fsSL "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo" | tar xz -C khdr --strip-components=1
           python3 - <<'PYEOF'
           import re
           p='khdr/include/uapi/media/msm_vidc.h'
