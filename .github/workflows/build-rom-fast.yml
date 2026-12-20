@@ -185,9 +185,14 @@ jobs:
           export LC_ALL=C
           source build/envsetup.sh
           lunch lineage_c7ltechn-userdebug
+          # add swap and lower parallelism to avoid runner kill at ~94%
+          sudo fallocate -l 8G /swapfile || true
+          sudo chmod 600 /swapfile || true
+          sudo mkswap /swapfile >/dev/null 2>&1 && sudo swapon /swapfile || true
+          free -h; df -h
           set +e
           set -o pipefail
-          mka -j$(nproc) bacon 2>&1 | tee $GITHUB_WORKSPACE/build.log
+          mka -j2 bacon 2>&1 | tee $GITHUB_WORKSPACE/build.log
           rc=$?
           echo "mka exit=$rc"
           grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' build.log 2>/dev/null | head; true
