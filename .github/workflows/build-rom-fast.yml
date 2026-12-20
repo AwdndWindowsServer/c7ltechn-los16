@@ -13,6 +13,10 @@ on:
         description: 'publish release'
         default: '1'
 
+permissions:
+  contents: write
+  actions: read
+
 jobs:
 
   build:
