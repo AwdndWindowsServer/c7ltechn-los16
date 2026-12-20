@@ -1,0 +1,105 @@
+name: Merge shards into system.img + boot.img
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'shard run id (50596581179 / 50598259030 ...)'
+        default: '0'
+      kernel_run_id:
+        description: 'kernel run id (c7-kernel artifact)'
+        default: '50509983182'
+      tag:
+        description: 'tag'
+        default: 'v1x10p'
+
+jobs:
+  merge:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: |
+          sudo swapoff -a || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift || true
+          df -h /
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs cpio gzip
+      - name: Download shard artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ inputs.run_id }} -R ${{ github.repository }} -p 'shard-*' -D in || true
+          ls -la in || true
+          ls -la in/* 2>/dev/null | head -40 || true
+      - name: Download kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ inputs.kernel_run_id }} -R ${{ github.repository }} -n c7-kernel -D kout || true
+          ls -la kout
+      - name: Merge trees
+        run: |
+          mkdir -p tree
+          for d in in/shard-*; do
+            for f in "$d"/*.tar.gz; do
+              [ -f "$f" ] && tar xzf "$f" -C tree || true
+            done
+          done
+          sudo chown -R 0:0 tree
+          du -sh tree
+          find tree -type f | wc -l
+          du -sh tree/system tree/root || true
+      - name: Check missing targets
+        run: |
+          python3 - <<'PYEOF'
+          import os, glob
+          missing = []
+          total = 0
+          base = 'out/target/product/c7ltechn/'
+          for f in glob.glob('in/shard-*/shard_targets.txt'):
+              for t in open(f):
+                  t = t.strip()
+                  if not t:
+                      continue
+                  total += 1
+                  rel = t.split(base, 1)[-1]
+                  if not os.path.exists('tree/' + rel):
+                      missing.append(rel)
+          print('total targets', total, 'missing', len(missing))
+          open('missing.txt', 'w').write('\n'.join(missing))
+          print('\n'.join(missing[:60]))
+          PYEOF
+      - name: Make system.img
+        run: |
+          du -sh tree/system
+          dd if=/dev/zero of=system.img bs=1M count=3600 status=none
+          mke2fs -F -t ext4 -b 4096 -I 256 -L system -d tree/system system.img 2>&1 | tail -8
+          e2fsck -fy system.img > /dev/null 2>&1 || true
+          ls -la system.img
+      - name: Make ramdisk + boot.img
+        run: |
+          ls -la tree/root | head -40
+          sudo chown -R 0:0 tree/root
+          ( cd tree/root && find . | cpio -o -H newc -R 0:0 2>/dev/null | gzip -9 > $GITHUB_WORKSPACE/ramdisk.cpio.gz )
+          ls -la ramdisk.cpio.gz
+          python3 tools/bootimg.py pack --kernel kout/Image.gz-dtb --ramdisk ramdisk.cpio.gz \
+            --cmdline 'console=null androidboot.hardware=qcom msm_rtb.filter=0x237 ehci-hcd.park=3 androidboot.bootdevice=7824900.sdhci lpm_levels.sleep_disabled=1 androidboot.selinux=permissive' \
+            --pagesize 2048 --base 0x80000000 --kernel-offset 0x8000 \
+            --ramdisk-offset 0x02000000 --tags-offset 0x01e00000 \
+            --os-version 0x09000000 --output boot.img --append-seandroid
+          ls -la boot.img
+          python3 tools/bootimg.py unpack boot.img /tmp/bk 2>/dev/null || true
+          cat /tmp/bk/info.txt 2>/dev/null || true
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-los16-merged
+          path: |
+            system.img
+            boot.img
+            ramdisk.cpio.gz
+            missing.txt
