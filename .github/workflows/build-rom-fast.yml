@@ -79,6 +79,17 @@ jobs:
           mkdir -p $(dirname $d)
           if [ -f "$f" ]; then cp -f "$f" "$d"; echo "copied"; else echo "source missing"; fi
           ls -la "$d" || true
+          python3 - <<'PYEOF'
+          import re, glob
+          for p in glob.glob('vendor/samsung/c7ltechn/proprietary/**/*.xml', recursive=True):
+              s = open(p, encoding='utf-8', errors='ignore').read()
+              def fix(m):
+                  return '<!--' + re.sub(r'-{2,}', '-', m.group(1)) + '-->'
+              n = re.sub(r'<!--(.*?)-->', fix, s, flags=re.S)
+              if n != s:
+                  open(p, 'w', encoding='utf-8', errors='ignore').write(n)
+                  print('fixed xml comment:', p)
+          PYEOF
 
       - name: Place device tree and kernel
         run: |
