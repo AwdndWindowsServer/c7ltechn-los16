@@ -173,6 +173,8 @@ jobs:
           echo "ninja file: $NINJAFILE"
           "$NINJA" -f "$NINJAFILE" -t targets all > $GITHUB_WORKSPACE/all_targets.txt
           wc -l $GITHUB_WORKSPACE/all_targets.txt
+          head -5 $GITHUB_WORKSPACE/all_targets.txt
+          grep -m5 'c7ltechn' $GITHUB_WORKSPACE/all_targets.txt || true
           python3 - <<'PYEOF'
           import hashlib, os
           N = int(os.environ.get('NSH', '6'))
@@ -184,7 +186,7 @@ jobs:
               if ':' not in line:
                   continue
               t = line.split(':', 1)[0].strip()
-              if t.startswith(base + 'system/') or t.startswith(base + 'root/'):
+              if ('c7ltechn/system/' in t) or ('c7ltechn/root/' in t):
                   outs.add(t)
           outs = sorted(outs)
           sel = [t for t in outs if int(hashlib.md5(t.encode()).hexdigest(), 16) % N == sh]
