@@ -1,0 +1,264 @@
+name: Build C7 LOS16 sharded (parallel by installed targets)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: 'run id holding c7-kernel artifact'
+        default: '50509983182'
+      shards:
+        description: 'shard count'
+        default: '6'
+      release_name:
+        description: 'tag suffix'
+        default: 'v1x7p'
+
+jobs:
+
+  shard:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    env:
+      SHARD: ${{ matrix.shard }}
+      NSH: ${{ inputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: |
+          sudo swapoff -a || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /usr/local/.ghcup /usr/local/share/chromium /opt/microsoft /usr/local/share/powershell || true
+          df -h
+      - name: Deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python-is-python2 2>/dev/null || true
+          sudo apt-get install -y -qq git-core gnupg flex bison build-essential zip curl \
+            zlib1g-dev libc6-dev-i386 lib32ncurses5-dev x11proto-core-dev libx11-dev \
+            lib32z-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig \
+            python2 python3 openjdk-8-jdk ccache lz4 libtinfo5 libncurses5 libncurses5-dev 2>&1 | tail -3
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ]; then sudo ln -sf /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5 || true; fi
+          echo JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64 >> $GITHUB_ENV
+          sudo ln -sf /usr/bin/python2.7 /usr/local/bin/python || true
+          sudo ln -sf /usr/bin/python2.7 /usr/local/bin/python2 || true
+          python --version 2>&1 || true
+          df -h
+      - name: Download kernel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ inputs.kernel_run_id }} -n c7-kernel -D kout -R ${{ github.repository }}
+          ls -la kout
+      - name: repo init
+        run: |
+          export PATH=$HOME/bin:$PATH
+          mkdir -p $HOME/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo > $HOME/bin/repo
+          chmod a+x $HOME/bin/repo
+          mkdir -p $GITHUB_WORKSPACE/src
+          cd $GITHUB_WORKSPACE/src
+          repo init -u https://github.com/LineageOS/android.git -b lineage-16.0 --depth=1
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/c7.xml <<'X'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <project name="AwdndWindowsServer/c7ltechn-los16" path="device/samsung/c7ltechn" revision="main" remote="github" />
+            <project name="tunasahinn/vendor_samsung_c7ltechn" path="vendor/samsung/c7ltechn" revision="c7ltezc-user-8.0.0-R16NW-C7000ZCS3CRJ1-release-keys-Thu-Oct-11-09-40-33-KST-2018" remote="github" />
+          </manifest>
+          X
+      - name: repo sync
+        timeout-minutes: 120
+        run: |
+          export PATH=$HOME/bin:$PATH
+          cd $GITHUB_WORKSPACE/src
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags 2>&1 | tail -20
+          df -h
+      - name: Fix vendor blobs
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          f=vendor/samsung/c7ltechn/proprietary/vendor/lib/libchromaflash.so
+          d=vendor/samsung/c7ltechn/proprietary/lib/libchromaflash.so
+          mkdir -p $(dirname $d)
+          if [ -f "$f" ]; then cp -f "$f" "$d"; echo "copied"; else echo "source missing"; fi
+          ls -la "$d" || true
+          python3 - <<'PYEOF'
+          import re, glob
+          for p in glob.glob('vendor/samsung/c7ltechn/proprietary/**/*.xml', recursive=True):
+              s = open(p, encoding='utf-8', errors='ignore').read()
+              def fix(m):
+                  return '<!--' + re.sub(r'-{2,}', '-', m.group(1)) + '-->'
+              n = re.sub(r'<!--(.*?)-->', fix, s, flags=re.S)
+              if n != s:
+                  open(p, 'w', encoding='utf-8', errors='ignore').write(n)
+                  print('fixed xml comment:', p)
+          PYEOF
+          python3 - <<'PYEOF'
+          import re
+          p='build/make/target/product/core_minimal.mk'
+          s=open(p).read()
+          s2=re.sub(r'^\s*webview\s*\\\s*$', '', s, flags=re.M)
+          if s2!=s:
+              open(p,'w').write(s2)
+              print('removed webview package from core_minimal.mk')
+          else:
+              print('webview line not found (already removed?)')
+          PYEOF
+
+      - name: Place device tree and kernel
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          cp -a $GITHUB_WORKSPACE/BoardConfig.mk $GITHUB_WORKSPACE/device.mk $GITHUB_WORKSPACE/lineage_c7ltechn.mk \
+                $GITHUB_WORKSPACE/AndroidProducts.mk $GITHUB_WORKSPACE/fstab.qcom $GITHUB_WORKSPACE/init.qcom.rc \
+                $GITHUB_WORKSPACE/manifest.xml $GITHUB_WORKSPACE/compatibility_matrix.xml \
+                device/samsung/c7ltechn/ || true
+          ls -la $GITHUB_WORKSPACE/kout
+          cp $GITHUB_WORKSPACE/kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
+          ls -la device/samsung/c7ltechn
+      - name: Kernel headers source
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          mkdir -p khdr
+          curl -fsSL "https://codeload.github.com/ai94iq/android_kernel_c7lte/tar.gz/refs/heads/oreo" | tar xz -C khdr --strip-components=1
+          python3 - <<'PYEOF'
+          import re
+          p='khdr/include/uapi/media/msm_vidc.h'
+          s=open(p).read()
+          if 'MSM_VIDC_TRANSFER_SMPTE_ST2084' not in s:
+              m = re.search(r'(MSM_VIDC_TRANSFER_BT_2020_12\s*=\s*15)\s*,?', s)
+              if m and 'MSM_VIDC_TRANSFER_BT_2020_12' in s:
+                  add = ',\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
+                  s = s[:m.start()] + m.group(1) + add + s[m.end():]
+              else:
+                  add = ',\n\tMSM_VIDC_TRANSFER_BT_2020_10 = 14,\n\tMSM_VIDC_TRANSFER_BT_2020_12 = 15,\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
+                  s = re.sub(r'(MSM_VIDC_TRANSFER_SRGB\s*=\s*13)\s*,?', lambda mm: mm.group(1) + add, s, count=1)
+              open(p,'w').write(s)
+              print('patched msm_vidc.h', 'ST2084' in s)
+          else:
+              print('msm_vidc.h already patched')
+          PYEOF
+          ls khdr | head -5
+          python3 - <<'PYEOF'
+          p='vendor/lineage/build/soong/Android.bp'
+          s=open(p).read()
+          s=s.replace('-C $(TARGET_KERNEL_SOURCE)', '-C khdr')
+          s=s.replace('dep_root: "$(TARGET_KERNEL_SOURCE)"', 'dep_root: "khdr"')
+          open(p,'w').write(s)
+          PYEOF
+          grep -n 'cmd:' vendor/lineage/build/soong/Android.bp
+
+
+      - name: Build shard targets
+        timeout-minutes: 240
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          export PATH=$HOME/bin:$PATH
+          export LC_ALL=C
+          source build/envsetup.sh
+          lunch lineage_c7ltechn-userdebug
+          m nothing > $GITHUB_WORKSPACE/init.log 2>&1 || true
+          NINJA=$GITHUB_WORKSPACE/src/prebuilts/build-tools/linux-x86/bin/ninja
+          [ -x "$NINJA" ] || NINJA=$(command -v ninja || true)
+          echo "ninja=$NINJA"
+          NINJAFILE=$(ls out/combined-*.ninja | head -1)
+          echo "ninja file: $NINJAFILE"
+          "$NINJA" -f "$NINJAFILE" -t targets all > $GITHUB_WORKSPACE/all_targets.txt
+          wc -l $GITHUB_WORKSPACE/all_targets.txt
+          python3 - <<'PYEOF'
+          import hashlib, os
+          N = int(os.environ.get('NSH', '6'))
+          sh = int(os.environ['SHARD'])
+          ws = os.environ['GITHUB_WORKSPACE']
+          base = 'out/target/product/c7ltechn/'
+          outs = set()
+          for line in open(ws + '/all_targets.txt'):
+              if ':' not in line:
+                  continue
+              t = line.split(':', 1)[0].strip()
+              if t.startswith(base + 'system/') or t.startswith(base + 'root/'):
+                  outs.add(t)
+          outs = sorted(outs)
+          sel = [t for t in outs if int(hashlib.md5(t.encode()).hexdigest(), 16) % N == sh]
+          open(ws + '/shard_targets.txt', 'w').write('\n'.join(sel) + '\n')
+          print('installed targets total', len(outs), 'this shard', len(sel))
+          PYEOF
+          set +e
+          m $(tr '\n' ' ' < $GITHUB_WORKSPACE/shard_targets.txt) > $GITHUB_WORKSPACE/build-$SHARD.log 2>&1
+          rc=$?
+          echo "m exit=$rc"
+          grep -nE 'error:|Error [0-9]|FAILED' $GITHUB_WORKSPACE/build-$SHARD.log | head -10
+          tail -10 $GITHUB_WORKSPACE/build-$SHARD.log
+      - name: Tar shard outputs
+        if: always()
+        run: |
+          cd $GITHUB_WORKSPACE/src/out/target/product/c7ltechn 2>/dev/null || exit 0
+          tar czf $GITHUB_WORKSPACE/shard-$SHARD.tar.gz --ignore-failed-read system root 2>/dev/null || true
+          ls -la $GITHUB_WORKSPACE/shard-$SHARD.tar.gz 2>/dev/null || true
+      - name: Upload shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            ${{ github.workspace }}/shard-${{ matrix.shard }}.tar.gz
+            ${{ github.workspace }}/shard_targets.txt
+            ${{ github.workspace }}/build-${{ matrix.shard }}.log
+
+  merge:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: in
+      - name: Merge trees and report missing
+        run: |
+          mkdir -p tree
+          for d in in/shard-*; do
+            for f in "$d"/shard-*.tar.gz; do
+              [ -f "$f" ] && tar xzf "$f" -C tree || true
+            done
+          done
+          du -sh tree; find tree -type f | wc -l
+          python3 - <<'PYEOF'
+          import os, glob
+          missing = []
+          total = 0
+          base = 'out/target/product/c7ltechn/'
+          for f in glob.glob('in/shard-*/shard_targets.txt'):
+              for t in open(f):
+                  t = t.strip()
+                  if not t:
+                      continue
+                  total += 1
+                  rel = t.split(base, 1)[-1]
+                  if not os.path.exists('tree/' + rel):
+                      missing.append(rel)
+          print('total targets', total, 'missing', len(missing))
+          open('missing.txt', 'w').write('\n'.join(missing))
+          print('\n'.join(missing[:60]))
+          PYEOF
+      - name: Make system.img
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs
+          du -sh tree/system 2>/dev/null || true
+          dd if=/dev/zero of=system.img bs=1M count=3600 status=none || true
+          mke2fs -F -t ext4 -b 4096 -I 256 -L system -d tree/system system.img 2>&1 | tail -5
+          e2fsck -fy system.img > /dev/null 2>&1 || true
+          ls -la system.img 2>/dev/null || true
+      - name: Upload merged
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged
+          path: |
+            system.img
+            missing.txt
