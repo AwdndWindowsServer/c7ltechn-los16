@@ -187,7 +187,7 @@ jobs:
           lunch lineage_c7ltechn-userdebug
           # V8-V10 died from disk full (runner annotation: No space left on device)
           du -sh .repo prebuilts/gcc prebuilts/ndk 2>/dev/null || true
-          rm -rf .repo prebuilts/gcc
+          rm -rf .repo
           sudo rm -f /swapfile || true
           free -h; df -h
           set +e

@@ -228,7 +228,7 @@ jobs:
           source build/envsetup.sh
           lunch lineage_c7ltechn-userdebug
           du -sh .repo prebuilts/gcc prebuilts/ndk 2>/dev/null || true
-          rm -rf .repo prebuilts/gcc
+          rm -rf .repo
           free -h; df -h
           set +e
           set -o pipefail
