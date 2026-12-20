@@ -148,7 +148,7 @@ jobs:
           PYEOF
           grep -n 'cmd:' vendor/lineage/build/soong/Android.bp
 
-      - name: Fix robotests manifest
+      - name: Fix robotests manifest + NFC format
         run: |
           cd $GITHUB_WORKSPACE/src
           f=frameworks/base/services/robotests/AndroidManifest.xml
@@ -166,6 +166,17 @@ jobs:
             echo "already exists: $f"
           fi
           ls -la "$f"
+          cd $GITHUB_WORKSPACE/src
+          python3 - <<'PYEOF'
+          p='packages/apps/Nfc/nxp/jni/com_android_nfc_NativeNfcTag.cpp'
+          s=open(p).read()
+          s2=s.replace('phLibNfc_RemoteDev_Disconnect(%x)', 'phLibNfc_RemoteDev_Disconnect(%lx)')
+          if s2!=s:
+              open(p,'w').write(s2)
+              print('patched NFC handle format %x->%lx')
+          else:
+              print('NFC format already ok')
+          PYEOF
       - name: Build ROM
         timeout-minutes: 300
         run: |
