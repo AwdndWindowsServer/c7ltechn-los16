@@ -14,7 +14,7 @@ jobs:
         run: |
           sudo apt-get -qq update
           sudo apt-get -y -qq install unzip lz4 e2fsprogs zstd curl p7zip-full
-          curl -sL -o samloader.zip "https://github.com/topjohnwu/samloader-rs/releases/download/v2.2.0/samloader-v2.2.0-linux-x86_64.zip"
+          curl -sL -o samloader.zip "https://github.com/topjohnwu/samloader-rs/releases/download/2.2.0/samloader-v2.2.0-linux-x86_64.zip"
           unzip -o samloader.zip -d samloader
           find samloader -type f | head
           SL=$(find samloader -type f -name 'samloader*' | head -1); chmod +x "$SL"; echo "SL=$SL" >> $GITHUB_ENV
