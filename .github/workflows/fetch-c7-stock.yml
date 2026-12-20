@@ -68,7 +68,9 @@ jobs:
           sudo ls -lR mnt/lib/hw 2>/dev/null | head -40 > cam/hw_listing.txt || true
           sudo ls -lR mnt/bin/hw 2>/dev/null | head -40 >> cam/hw_listing.txt || true
           du -sh cam
-          tar czf camera-hal.tar.gz cam
+          sudo chmod -R a+rX cam
+          sudo tar czf camera-hal.tar.gz cam
+          sudo chown $(id -u):$(id -g) camera-hal.tar.gz
           ls -lh camera-hal.tar.gz
 
       - uses: actions/upload-artifact@v4
