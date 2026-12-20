@@ -148,6 +148,24 @@ jobs:
           PYEOF
           grep -n 'cmd:' vendor/lineage/build/soong/Android.bp
 
+      - name: Fix robotests manifest
+        run: |
+          cd $GITHUB_WORKSPACE/src
+          f=frameworks/base/services/robotests/AndroidManifest.xml
+          if [ ! -f "$f" ]; then
+            cat > "$f" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                    coreApp="true"
+                    package="com.android.server.robotests">
+              <application/>
+          </manifest>
+          EOF
+            echo "created $f"
+          else
+            echo "already exists: $f"
+          fi
+          ls -la "$f"
       - name: Build ROM
         timeout-minutes: 300
         run: |
