@@ -102,7 +102,7 @@ jobs:
           import re
           p='build/make/target/product/core_minimal.mk'
           s=open(p).read()
-          s2=re.sub(r'^\s*webview\s*\\\s*$', '', s, flags=re.M)
+          s2=re.sub(r'^[ \t]*webview[ \t]*\\\n', '', s, flags=re.M)
           if s2!=s:
               open(p,'w').write(s2)
               print('removed webview package from core_minimal.mk')
