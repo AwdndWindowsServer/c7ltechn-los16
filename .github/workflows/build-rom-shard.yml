@@ -200,6 +200,7 @@ jobs:
           echo "m exit=$rc"
           grep -nE 'error:|Error [0-9]|FAILED' $GITHUB_WORKSPACE/build-$SHARD.log | head -10
           tail -10 $GITHUB_WORKSPACE/build-$SHARD.log
+          exit $rc
       - name: Tar shard outputs
         if: always()
         run: |
