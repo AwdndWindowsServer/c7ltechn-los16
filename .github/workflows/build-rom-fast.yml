@@ -100,10 +100,15 @@ jobs:
           p='khdr/include/uapi/media/msm_vidc.h'
           s=open(p).read()
           if 'MSM_VIDC_TRANSFER_SMPTE_ST2084' not in s:
-              add = ',\n\tMSM_VIDC_TRANSFER_BT_2020_10 = 14,\n\tMSM_VIDC_TRANSFER_BT_2020_12 = 15,\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
-              s = re.sub(r'(MSM_VIDC_TRANSFER_SRGB\s*=\s*13)\s*,?', lambda m: m.group(1) + add, s, count=1)
+              m = re.search(r'(MSM_VIDC_TRANSFER_BT_2020_12\s*=\s*15)\s*,?', s)
+              if m and 'MSM_VIDC_TRANSFER_BT_2020_12' in s:
+                  add = ',\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
+                  s = s[:m.start()] + m.group(1) + add + s[m.end():]
+              else:
+                  add = ',\n\tMSM_VIDC_TRANSFER_BT_2020_10 = 14,\n\tMSM_VIDC_TRANSFER_BT_2020_12 = 15,\n\tMSM_VIDC_TRANSFER_SMPTE_ST2084 = 16,\n\tMSM_VIDC_TRANSFER_SMPTE_ST428_1 = 17,\n\tMSM_VIDC_TRANSFER_HLG = 18'
+                  s = re.sub(r'(MSM_VIDC_TRANSFER_SRGB\s*=\s*13)\s*,?', lambda mm: mm.group(1) + add, s, count=1)
               open(p,'w').write(s)
-              print('patched msm_vidc.h')
+              print('patched msm_vidc.h', 'ST2084' in s)
           else:
               print('msm_vidc.h already patched')
           PYEOF
