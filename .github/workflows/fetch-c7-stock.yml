@@ -1,0 +1,78 @@
+name: Fetch C7 stock firmware (camera HAL)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deps
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -y -qq install unzip lz4 e2fsprogs zstd curl p7zip-full
+          curl -sL -o samloader.zip "https://github.com/topjohnwu/samloader-rs/releases/download/v2.2.0/samloader-v2.2.0-linux-x86_64.zip"
+          unzip -o samloader.zip -d samloader
+          find samloader -type f | head
+          SL=$(find samloader -type f -name 'samloader*' | head -1); chmod +x "$SL"; echo "SL=$SL" >> $GITHUB_ENV
+
+      - name: Download firmware
+        run: |
+          V="C7000ZCS3CRJ1/C7000CHC3CRJ1/C7000ZCS3CRJ1/C7000ZCS3CRJ1"
+          "$SL" download --model SM-C7000 --region CHC --version "$V" --threads 8 --out-dir fw || echo "download failed"
+          ls -lR fw | head -30
+          df -h
+
+      - name: Extract AP tar and system img
+        run: |
+          set -x
+          ls fw
+          for z in fw/*.zip fw/*.zip.enc2 fw/*.bin; do [ -f "$z" ] && unzip -o "$z" -d fw/ap || true; done
+          ls -l fw/ap | head
+          # samloader-rs outputs the decrypted outer zip; find AP tar
+          AP=$(find fw -maxdepth 2 -type f -name 'AP_*' | head -1)
+          echo "AP=$AP"
+          [ -z "$AP" ] && { echo "no AP tar"; exit 1; }
+          mkdir -p ap && tar -xf "$AP" -C ap
+          ls -l ap | head -20
+          SYS=$(find ap -maxdepth 1 -name 'system.img*' | head -1)
+          echo "SYS=$SYS"
+          case "$SYS" in
+            *.lz4) lz4 -d -f "$SYS" ap/system.img; SYS=ap/system.img;;
+          esac
+          ls -lh ap/system.img
+          file ap/system.img || true
+          df -h
+
+      - name: Mount and collect camera files
+        run: |
+          set -x
+          S=ap/system.img
+          # sparse?
+          python3 - <<'PY'
+          f=open('ap/system.img','rb')
+          m=f.read(4)
+          print('magic', m)
+          PY
+          sudo mkdir -p mnt
+          sudo mount -o loop,ro ap/system.img mnt || { sudo apt-get -y -qq install android-sdk-libsparse-utils; simg2img ap/system.img ap/system.raw.img; sudo mount -o loop,ro ap/system.raw.img mnt; }
+          ls mnt | head -30
+          mkdir -p cam
+          sudo find mnt -type f \( -iname '*camera*' -o -iname 'libmmcamera*' -o -iname 'libmm*' -o -iname 'libs3d*' -o -iname 'libarcsoft*' -o -iname '*chromatix*' -o -iname '*s5k*' -o -iname '*imx*' \) > /tmp/cam.list 2>/dev/null || true
+          wc -l /tmp/cam.list; head -50 /tmp/cam.list
+          sudo cp --parents -a $(cat /tmp/cam.list) cam/ 2>/dev/null || true
+          sudo cp -a mnt/build.prop cam/build.prop 2>/dev/null || true
+          sudo ls -lR mnt/lib/hw 2>/dev/null | head -40 > cam/hw_listing.txt || true
+          sudo ls -lR mnt/bin/hw 2>/dev/null | head -40 >> cam/hw_listing.txt || true
+          du -sh cam
+          tar czf camera-hal.tar.gz cam
+          ls -lh camera-hal.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c7-stock-camera-hal
+          path: camera-hal.tar.gz
+          retention-days: 30
