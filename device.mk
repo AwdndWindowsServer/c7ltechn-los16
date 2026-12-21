@@ -124,7 +124,7 @@ PRODUCT_COPY_FILES += \
 
 # Lights HAL (device/samsung/c7ltechn/liblight, module lights.msm8953)
 PRODUCT_PACKAGES += \
-    lights.msm8953
+    lights.qcom
 
 # Sensors HIDL service (the HAL module sensors.msm8953.so is a stock vendor blob)
 PRODUCT_PACKAGES += \
