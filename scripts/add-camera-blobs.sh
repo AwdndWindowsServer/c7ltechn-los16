@@ -49,6 +49,8 @@ for base, prefix in ((P + '/vendor', '$(TARGET_COPY_OUT_VENDOR)'),
                      (P + '/lib', 'system/lib')):
     for dp, dn, fn in os.walk(base):
         for f in sorted(fn):
+            if f.endswith('.apk'):
+                continue
             full = os.path.join(dp, f)
             rel = os.path.relpath(full, P)
             sub = rel.split('/', 1)[1]
