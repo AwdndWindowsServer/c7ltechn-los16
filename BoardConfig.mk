@@ -1,17 +1,15 @@
 DEVICE_PATH := device/samsung/c7ltechn
 
-# Architecture
-TARGET_ARCH := arm64
-TARGET_ARCH_VARIANT := armv8-a
-TARGET_CPU_ABI := arm64-v8a
-TARGET_CPU_ABI2 :=
+# Architecture: 32-bit userspace (C7 Oreo vendor blobs are armeabi-v7a only;
+# there is no 64-bit libEGL_adreno.so, so a 64-bit SurfaceFlinger cannot start).
+# The kernel stays arm64 (built in kernel.yml).
+TARGET_ARCH := arm
+TARGET_ARCH_VARIANT := armv7-a-neon
+TARGET_CPU_ABI := armeabi-v7a
+TARGET_CPU_ABI2 := armeabi
 TARGET_CPU_VARIANT := cortex-a53
-TARGET_2ND_ARCH := arm
-TARGET_2ND_ARCH_VARIANT := armv7-a-neon
-TARGET_2ND_CPU_ABI := armeabi-v7a
-TARGET_2ND_CPU_ABI2 := armeabi
-TARGET_2ND_CPU_VARIANT := cortex-a53
-TARGET_USES_64_BIT_BINDER := true
+TARGET_CPU_SMP := true
+TARGET_USES_64_BIT_BINDER := false
 
 # Bootloader / platform
 TARGET_BOOTLOADER_BOARD_NAME := msm8953
@@ -60,7 +58,6 @@ BOARD_USES_QCOM_HARDWARE := true
 BOARD_USES_ALSA_AUDIO := true
 USE_DEVICE_SPECIFIC_GPS := true
 TARGET_USES_MEDIA_EXTENSIONS := true
-TARGET_ENABLE_MEDIADRM_64 := true
 
 # Camera
 USE_DEVICE_SPECIFIC_CAMERA := true
