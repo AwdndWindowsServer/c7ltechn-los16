@@ -1,0 +1,3 @@
+# All vendor binaries run in the c7_vendor domain so init can transition to them.
+/(vendor|system/vendor)/bin(/.*)?    u:object_r:c7_vendor_exec:s0
+/(vendor|system/vendor)/bin/hw(/.*)? u:object_r:c7_vendor_exec:s0

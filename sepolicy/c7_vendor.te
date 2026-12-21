@@ -1,0 +1,4 @@
+# Fallback domain for all vendor binaries (C7 has no vendor sepolicy).
+type c7_vendor, domain;
+type c7_vendor_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(c7_vendor)

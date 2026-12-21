@@ -157,6 +157,10 @@ jobs:
               print('webview line not found (already removed?)')
           PYEOF
 
+      - name: Camera blobs (stock Oreo)
+        run: |
+          bash $GITHUB_WORKSPACE/scripts/add-camera-blobs.sh
+
       - name: Place device tree and kernel
         run: |
           cd $GITHUB_WORKSPACE/src
@@ -164,6 +168,10 @@ jobs:
                 $GITHUB_WORKSPACE/AndroidProducts.mk $GITHUB_WORKSPACE/fstab.qcom $GITHUB_WORKSPACE/init.qcom.rc \
                 $GITHUB_WORKSPACE/manifest.xml $GITHUB_WORKSPACE/compatibility_matrix.xml \
                 device/samsung/c7ltechn/ || true
+          cp -a $GITHUB_WORKSPACE/sepolicy device/samsung/c7ltechn/ 2>/dev/null || true
+          cp -a $GITHUB_WORKSPACE/audio device/samsung/c7ltechn/ 2>/dev/null || true
+          cp -a $GITHUB_WORKSPACE/liblight device/samsung/c7ltechn/ 2>/dev/null || true
+          cp -a $GITHUB_WORKSPACE/scripts device/samsung/c7ltechn/ 2>/dev/null || true
           ls -la $GITHUB_WORKSPACE/kout
           cp $GITHUB_WORKSPACE/kout/Image.gz-dtb device/samsung/c7ltechn/Image.gz-dtb
           ls -la device/samsung/c7ltechn

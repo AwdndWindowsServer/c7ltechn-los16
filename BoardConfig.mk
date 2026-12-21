@@ -79,6 +79,9 @@ BLUETOOTH_HCI_USE_MCT := true
 # OTA assert
 TARGET_OTA_ASSERT_DEVICE := c7ltechn,SM-C7000,c7lte
 
+# SELinux
+BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
+
 # HIDL
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
 DEVICE_MATRIX_FILE := $(DEVICE_PATH)/compatibility_matrix.xml
