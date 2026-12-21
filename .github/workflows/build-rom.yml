@@ -48,6 +48,9 @@ jobs:
           grep -nE 'error:|Error [0-9]|undefined reference|No such file' ../kbuild.log | head -40
           tail -20 ../kbuild.log
           exit $rc
+      - name: Append SEANDROIDENFORCE to boot.img
+        run: |
+          python3 $GITHUB_WORKSPACE/scripts/fix-seandroid.py $GITHUB_WORKSPACE/src/out/target/product/c7ltechn
       - name: Collect kernel
         if: always()
         run: |

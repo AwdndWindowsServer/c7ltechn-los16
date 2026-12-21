@@ -1,0 +1,39 @@
+name: Fix SEANDROIDENFORCE in release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: build run id holding c7-los16-src artifact
+        default: '50678417322'
+      tag:
+        description: release tag to update
+        default: 'c7-src-v2x5'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  fix:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ inputs.run_id }}" -n c7-los16-src -D out --repo "${{ github.repository }}"
+          ls -la out
+      - name: Patch boot.img and OTA zip
+        run: |
+          python3 "$GITHUB_WORKSPACE/scripts/fix-seandroid.py" "$GITHUB_WORKSPACE/out"
+          cd "$GITHUB_WORKSPACE/out" && sha256sum * | tee SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          gh release upload "$TAG" -R "${{ github.repository }}" "$GITHUB_WORKSPACE/out/"* --clobber
+          echo "release updated: $TAG"

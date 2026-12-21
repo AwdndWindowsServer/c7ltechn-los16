@@ -202,6 +202,9 @@ jobs:
           grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' build.log 2>/dev/null | head; true
           tail -40 $GITHUB_WORKSPACE/build.log
           exit $rc
+      - name: Append SEANDROIDENFORCE to boot.img
+        run: |
+          python3 $GITHUB_WORKSPACE/scripts/fix-seandroid.py $GITHUB_WORKSPACE/src/out/target/product/c7ltechn
       - name: Collect
         if: always()
         run: |
