@@ -1,14 +1,20 @@
 DEVICE_PATH := device/samsung/c7ltechn
 
-# Architecture: 32-bit userspace (C7 Oreo vendor blobs are armeabi-v7a only;
-# there is no 64-bit libEGL_adreno.so, so a 64-bit SurfaceFlinger cannot start).
-# The kernel stays arm64 (built in kernel.yml).
-TARGET_ARCH := arm
-TARGET_ARCH_VARIANT := armv7-a-neon
-TARGET_CPU_ABI := armeabi-v7a
-TARGET_CPU_ABI2 := armeabi
+# Architecture: 64-bit primary + 32-bit secondary.
+# C7 Oreo vendor ships BOTH vendor/lib and vendor/lib64 (363 files; incl.
+# lib64/egl/libEGL_adreno.so and 64-bit HIDL HAL binaries such as
+# vendor.qti.hardware.perf@1.0-service which need /system/bin/linker64).
+TARGET_ARCH := arm64
+TARGET_ARCH_VARIANT := armv8-a
+TARGET_CPU_ABI := arm64-v8a
+TARGET_CPU_ABI2 :=
 TARGET_CPU_VARIANT := cortex-a53
 TARGET_CPU_SMP := true
+TARGET_2ND_ARCH := arm
+TARGET_2ND_ARCH_VARIANT := armv7-a-neon
+TARGET_2ND_CPU_ABI := armeabi-v7a
+TARGET_2ND_CPU_ABI2 := armeabi
+TARGET_2ND_CPU_VARIANT := cortex-a53
 TARGET_USES_64_BIT_BINDER := true
 
 # Bootloader / platform
