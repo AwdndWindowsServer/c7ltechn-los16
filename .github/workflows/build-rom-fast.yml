@@ -135,6 +135,7 @@ jobs:
                 $GITHUB_WORKSPACE/Android.mk \
                 device/samsung/c7ltechn/ || true
           cp -a $GITHUB_WORKSPACE/vndk device/samsung/c7ltechn/ 2>/dev/null || true
+          cp -a $GITHUB_WORKSPACE/libhidl device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/sepolicy device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/audio device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/liblight device/samsung/c7ltechn/ 2>/dev/null || true
