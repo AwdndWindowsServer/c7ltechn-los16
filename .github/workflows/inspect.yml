@@ -36,7 +36,8 @@ jobs:
           echo "=== vendor lib egl"; sudo ls mnt/vendor/lib/egl 2>&1 | head; echo "--- lib64"; sudo ls mnt/vendor/lib64/egl 2>&1 | head
           echo "=== vendor lib count"; sudo ls mnt/vendor/lib 2>/dev/null | wc -l; sudo ls mnt/vendor/lib64 2>/dev/null | wc -l
           echo "=== vendor bin hw"; sudo ls mnt/vendor/bin/hw 2>&1 | head -25
-          echo "=== build.prop"; sudo grep -E "zygote|abilist|egl|hardware=|platform|soc=" mnt/build.prop 2>&1 | head -20
+          echo "=== vndk-sp"; sudo ls mnt/lib/vndk-sp-28 2>&1 | head -40; echo "--- lib64"; sudo ls mnt/lib64/vndk-sp-28 2>&1 | head -40
+          echo "=== build.prop"; sudo grep -E "zygote|abilist|egl|hardware=|platform|soc=|vndk" mnt/build.prop 2>&1 | head -20
           echo "=== ld.config"; sudo ls -la mnt/etc/ld.config* 2>&1; sudo find mnt -maxdepth 3 -name "ld.config*" 2>/dev/null | head
           echo "=== init.qcom.rc"; sudo cat mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -40
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
