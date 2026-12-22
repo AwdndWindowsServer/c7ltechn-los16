@@ -214,15 +214,42 @@ jobs:
           du -sh .repo prebuilts/gcc prebuilts/ndk 2>/dev/null || true
           rm -rf .repo
           sudo rm -f /swapfile || true
+          (sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile \
+            && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile) || echo "swap setup failed"
           free -h; df -h
           set +e
+          LOG=$GITHUB_WORKSPACE/build.log
+          : > "$LOG"
+          # v2x15/v2x18 hang silently around edge 63k (log frozen >1h); watchdog dumps the
+          # stuck process state into the Actions log and aborts so we can diagnose.
+          ( while true; do
+              sleep 60
+              t=$(stat -c %Y "$LOG" 2>/dev/null || echo 0); now=$(date +%s)
+              if [ $((now - t)) -gt 420 ]; then
+                echo "=== BUILD STALLED for $((now - t))s ==="
+                free -m; cat /proc/loadavg
+                ps -eo pid,ppid,etimes,pcpu,pmem,args --sort=-pmem | head -25
+                for p in $(ps -eo pid,args | grep -E 'clang|llvm|d8|dx|java|javac|aapt|hidl-gen|protoc|ld\.|ninja' | grep -v grep | awk '{print $1}' | head -8); do
+                  echo "--- pid $p $(cat /proc/$p/comm 2>/dev/null)"
+                  sudo cat /proc/$p/stack 2>/dev/null | head -12
+                  echo "wchan: $(cat /proc/$p/wchan 2>/dev/null)"
+                done
+                sudo dmesg | tail -20
+                pkill -9 -x ninja || true
+                pkill -9 -f 'soong_ui' || true
+                exit 124
+              fi
+            done ) &
+          WATCH=$!
           set -o pipefail
-          mka -j$(nproc) bacon 2>&1 | tee $GITHUB_WORKSPACE/build.log
+          mka -j$(nproc) bacon 2>&1 | tee "$LOG"
           rc=$?
+          kill $WATCH 2>/dev/null
           echo "mka exit=$rc"
-          grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' build.log 2>/dev/null | head; true
-          tail -40 $GITHUB_WORKSPACE/build.log
+          grep -nE 'error:|Error [0-9]|FAILED|No such file|not found' "$LOG" 2>/dev/null | head; true
+          tail -40 "$LOG"
           exit $rc
+
       - name: Append SEANDROIDENFORCE to boot.img
         run: |
           python3 $GITHUB_WORKSPACE/scripts/fix-seandroid.py $GITHUB_WORKSPACE/src/out/target/product/c7ltechn
