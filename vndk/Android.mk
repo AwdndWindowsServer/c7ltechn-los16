@@ -35,10 +35,14 @@ VNDK_SP_LIBRARIES := \
     libutils \
     libz
 
+# vendor.display.color@1.0 has no HIDL interface module in the LineageOS 16
+# tree (vendor/qcom/opensource/interfaces only ships display/{config,composer,
+# allocator,mapper}), so leave it out: its intermediate .so would not exist.
+# android.hidl.base@1.0 / manager@1.0 are core interfaces (no Soong cc lib),
+# supplied by the device libhidl/Android.mk wrappers.
 EXTRA_VENDOR_LIBRARIES := \
     android.hidl.base@1.0 \
     android.hidl.manager@1.0 \
-    vendor.display.color@1.0 \
     vendor.display.config@1.0
 
 LOCAL_PATH := $(call my-dir)
