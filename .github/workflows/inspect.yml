@@ -13,24 +13,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download ${{ inputs.run_id }} -n c7-los16-src -D art -R ${{ github.repository }} || true
-          ls -la art || true
-      - name: inspect build log
+          gh run download ${{ inputs.run_id }} -n c7-los16-src -D art -R ${{ github.repository }}
+          ls -la art
+      - name: unpack system image
         run: |
-          echo "=== libEGL count"; grep -a -c "libEGL_adreno" art/build.log || true
-          echo "=== egl lines"; grep -a "egl" art/build.log | head -20 || true
-          echo "=== zygote/abilist"; grep -aE "zygote32|zygote64|abilist" art/build.log | head -10 || true
-      - name: inspect system image
+          sudo apt-get install -y brotli e2fsprogs >/dev/null 2>&1 || true
+          mkdir -p z mnt
+          unzip -o -q art/lineage-*.zip -d z
+          ls -la z | head -20
+          brotli -d -f z/system.new.dat.br -o system.new.dat || true
+          ls -l system.new.dat
+          curl -sL -m 60 https://raw.githubusercontent.com/xpirt/sdat2img/master/sdat2img.py -o sdat2img.py
+          python3 sdat2img.py z/system.transfer.list system.new.dat system.img
+          ls -l system.img
+          sudo mount -o loop,ro system.img mnt
+      - name: dump facts
         run: |
-          sudo apt-get install -y e2fsprogs >/dev/null 2>&1 || true
-          f=$(ls art/system.img 2>/dev/null || true); echo "img=$f"; ls -la art
-          if [ -n "$f" ]; then
-            mkdir -p mnt
-            sudo mount -o loop,ro "$f" mnt || sudo mount -o loop,ro,offset=4096 "$f" mnt || true
-            echo "=== root"; ls mnt | head -30
-            echo "=== vendor lib egl"; ls mnt/vendor/lib/egl 2>&1 | head; ls mnt/system/vendor/lib/egl 2>&1 | head
-            echo "=== vendor lib64 egl"; ls mnt/vendor/lib64/egl 2>&1 | head; ls mnt/system/vendor/lib64/egl 2>&1 | head
-            echo "=== vendor bin hw"; ls mnt/vendor/bin/hw 2>&1 | head -20; ls mnt/system/vendor/bin/hw 2>&1 | head -20
-            echo "=== build.prop"; for p in mnt/system/build.prop mnt/build.prop; do [ -f $p ] && grep -E "zygote|abilist|egl|hardware=" $p; done
-            echo "=== init qcom rc"; find mnt -name "init.qcom.rc" -o -name "fstab.qcom" | head; cat $(find mnt -name init.qcom.rc | head -1) 2>/dev/null | head -10
-          fi
+          echo "=== root"; ls mnt
+          echo "=== system root"; ls mnt/system | head -40
+          echo "=== linker"; ls -la mnt/system/bin/linker* mnt/system/lib/libEGL* mnt/system/lib/libgui* 2>&1 | head
+          echo "=== vendor lib egl"; ls mnt/vendor/lib/egl 2>&1 | head; ls mnt/system/vendor/lib/egl 2>&1 | head
+          echo "=== vendor lib64 egl"; ls mnt/vendor/lib64/egl 2>&1 | head; ls mnt/system/vendor/lib64/egl 2>&1 | head
+          echo "=== vendor lib (count)"; ls mnt/vendor/lib 2>/dev/null | wc -l; ls mnt/system/vendor/lib 2>/dev/null | wc -l
+          echo "=== vendor lib64 (count)"; ls mnt/vendor/lib64 2>/dev/null | wc -l; ls mnt/system/vendor/lib64 2>/dev/null | wc -l
+          echo "=== vendor bin hw"; ls mnt/vendor/bin/hw 2>&1 | head -20; ls mnt/system/vendor/bin/hw 2>&1 | head -20
+          echo "=== build.prop"; for p in mnt/system/build.prop mnt/build.prop mnt/vendor/build.prop; do [ -f $p ] && echo "-- $p" && grep -E "zygote|abilist|egl|hardware=|platform|soc=" $p; done
+          echo "=== ld.config"; find mnt -name "ld.config.txt" -exec cat {} \; 2>/dev/null | head -80
+          echo "=== init/fstab files"; find mnt -name "init.qcom.rc" -o -name "fstab.qcom" -o -name "init.zygote*.rc" | head
+          echo "=== init.qcom.rc"; cat $(find mnt -name init.qcom.rc | head -1) 2>/dev/null | head -30
+          echo "=== fstab.qcom"; cat $(find mnt -name fstab.qcom | head -1) 2>/dev/null
