@@ -132,7 +132,9 @@ jobs:
           cp -a $GITHUB_WORKSPACE/BoardConfig.mk $GITHUB_WORKSPACE/device.mk $GITHUB_WORKSPACE/lineage_c7ltechn.mk \
                 $GITHUB_WORKSPACE/AndroidProducts.mk $GITHUB_WORKSPACE/fstab.qcom $GITHUB_WORKSPACE/init.qcom.rc \
                 $GITHUB_WORKSPACE/manifest.xml $GITHUB_WORKSPACE/compatibility_matrix.xml \
+                $GITHUB_WORKSPACE/Android.mk \
                 device/samsung/c7ltechn/ || true
+          cp -a $GITHUB_WORKSPACE/vndk device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/sepolicy device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/audio device/samsung/c7ltechn/ 2>/dev/null || true
           cp -a $GITHUB_WORKSPACE/liblight device/samsung/c7ltechn/ 2>/dev/null || true

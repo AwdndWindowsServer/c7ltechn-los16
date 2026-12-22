@@ -138,3 +138,7 @@ PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
     android.hardware.camera.provider@2.4-service \
     Snap
+
+# VNDK-SP runtime (see vndk/Android.mk) -- required for the Oreo vendor EGL libs
+PRODUCT_PACKAGES += \
+    vndk-sp
