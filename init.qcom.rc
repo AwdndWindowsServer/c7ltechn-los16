@@ -1,3 +1,9 @@
+on fs
+    mount_all /vendor/etc/fstab.qcom --early
+
+on late-fs
+    mount_all /vendor/etc/fstab.qcom --late
+
 on early-init
     chown system system /dev/kgsl-3d0
     chmod 0666 /dev/kgsl-3d0
