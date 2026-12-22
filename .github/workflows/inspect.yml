@@ -27,14 +27,17 @@ jobs:
           sudo mount -o loop,ro system.img mnt
       - name: dump facts
         run: |
-          echo "=== root"; ls mnt
+          set +e
+          echo "=== root"; ls -la mnt | head -40
+          echo "=== etc"; sudo ls mnt/etc | head -40
+          echo "=== vendor symlink?"; sudo ls -la mnt/vendor | head -5; sudo ls -la mnt/system 2>&1 | head -3
           echo "=== bin linker / lib"; sudo ls -la mnt/bin/linker* mnt/lib/libEGL* mnt/lib64/libEGL* 2>&1 | head -12
           echo "=== zygote rc"; sudo ls mnt/init.zygote*.rc mnt/etc/init/hw 2>&1 | head -20
           echo "=== vendor lib egl"; sudo ls mnt/vendor/lib/egl 2>&1 | head; echo "--- lib64"; sudo ls mnt/vendor/lib64/egl 2>&1 | head
           echo "=== vendor lib count"; sudo ls mnt/vendor/lib 2>/dev/null | wc -l; sudo ls mnt/vendor/lib64 2>/dev/null | wc -l
           echo "=== vendor bin hw"; sudo ls mnt/vendor/bin/hw 2>&1 | head -25
           echo "=== build.prop"; sudo grep -E "zygote|abilist|egl|hardware=|platform|soc=" mnt/build.prop 2>&1 | head -20
-          echo "=== ld.config"; sudo ls -la mnt/etc/ld.config.txt 2>&1; sudo grep -n -A6 "namespace.sphal" mnt/etc/ld.config.txt 2>/dev/null | head -40
+          echo "=== ld.config"; sudo ls -la mnt/etc/ld.config* 2>&1; sudo find mnt -maxdepth 3 -name "ld.config*" 2>/dev/null | head
           echo "=== init.qcom.rc"; sudo cat mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -40
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
           echo "=== egl NEEDED"; sudo readelf -d mnt/vendor/lib/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head; sudo readelf -d mnt/vendor/lib64/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head
