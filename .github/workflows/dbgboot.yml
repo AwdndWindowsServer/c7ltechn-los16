@@ -1,0 +1,70 @@
+name: dbgboot
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'source release tag holding boot.img'
+        default: 'c7-src-v2x21'
+      out_tag:
+        description: 'output release tag'
+        default: 'c7-src-v2x21dbg'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  dbg:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch boot.img
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -o dl/boot.img \
+            "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/boot.img"
+          ls -l dl/boot.img
+          sha256sum dl/boot.img
+
+      - name: Patch ramdisk
+        run: |
+          python3 scripts/add_logcap.py dl/boot.img dl/boot-dbg.img
+          ls -l dl
+
+      - name: Verify
+        run: |
+          python3 - <<'PY'
+          import gzip, struct
+          d = open('dl/boot-dbg.img', 'rb').read()
+          assert d[:8] == b'ANDROID!'
+          assert d.endswith(b'SEANDROIDENFORCE'), 'missing SEANDROIDENFORCE'
+          (ksz, kaddr, rsz, raddr, ssz, saddr, taddr, page, hver, osver) = struct.unpack('<10I', d[8:48])
+          r = d[page + ((ksz + page - 1) // page) * page:][:rsz]
+          raw = gzip.decompress(r) if r[:2] == b'\x1f\x8b' else r
+          assert b'lcapture.sh' in raw and b'LC: ' in raw, 'script not in ramdisk'
+          print('OK size', len(d), 'kernel', ksz, 'ramdisk', rsz)
+          PY
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dl && sha256sum boot-dbg.img > SHA256SUMS)
+          gh release view "${{ inputs.out_tag }}" -R ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "${{ inputs.out_tag }}" -R ${{ github.repository }} \
+              --title "${{ inputs.out_tag }}" --notes "diagnostic boot: logcat mirrored to /dev/kmsg"
+          gh release upload "${{ inputs.out_tag }}" -R ${{ github.repository }} \
+            dl/boot-dbg.img dl/SHA256SUMS --clobber
+          echo published ${{ inputs.out_tag }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: c7-boot-dbg
+          path: dl/
+          retention-days: 7
