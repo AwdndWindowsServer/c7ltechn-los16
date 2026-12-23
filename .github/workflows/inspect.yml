@@ -41,7 +41,12 @@ jobs:
           echo "=== ld.config"; sudo ls -la mnt/etc/ld.config* 2>&1; sudo find mnt -maxdepth 3 -name "ld.config*" 2>/dev/null | head
           echo "=== sys build.prop all"; sudo cat mnt/build.prop 2>&1 | head -80
           echo "=== product build.prop"; sudo cat mnt/product/build.prop 2>&1 | head -60
-          echo "=== vendor build.prop"; sudo grep -E "zygote|abilist|vndk" mnt/vendor/build.prop 2>&1 | head -20
+          echo "=== vendor build.prop"; sudo grep -E "zygote|abilist|vndk|platform|board|hardware" mnt/vendor/build.prop 2>&1 | head -30
+          echo "=== vendor build.prop all"; sudo cat mnt/vendor/build.prop 2>&1 | head -60
+          echo "=== vendor lib64 hw"; sudo ls -l mnt/vendor/lib64/hw 2>&1 | head -40
+          echo "=== composer libs"; sudo ls mnt/vendor/lib64 2>/dev/null | grep -iE "composer|hwcomposer|gralloc|allocator|hidl.base|hidl.transport|hwc" | head -30; echo "--- lib"; sudo ls mnt/vendor/lib 2>/dev/null | grep -iE "composer|hwcomposer|gralloc|allocator|hidl.base|hidl.transport|hwc" | head -30
+          echo "=== composer service NEEDED"; sudo readelf -d mnt/vendor/bin/hw/android.hardware.graphics.composer@2.1-service 2>/dev/null | grep NEEDED | head -20
+          echo "=== hwcomposer NEEDED"; sudo readelf -d mnt/vendor/lib64/hw/hwcomposer.msm8953.so 2>/dev/null | grep NEEDED | head -30
           echo "=== init.qcom.rc"; sudo cat mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -40
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
           echo "=== egl NEEDED"; sudo readelf -d mnt/vendor/lib/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head; sudo readelf -d mnt/vendor/lib64/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head
