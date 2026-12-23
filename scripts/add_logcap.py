@@ -27,7 +27,9 @@ on late-fs
 """
 
 SCRIPT = b"""#!/system/bin/sh
-/system/bin/logcat -b all -v threadtime | while read -r line; do
+# main/system/crash/events only: the kernel buffer is already in last_kmsg and
+# would otherwise starve the mirror before the interesting errors arrive.
+/system/bin/logcat -b main -b system -b crash -b events -v threadtime | while read -r line; do
     printf '<6>LC: %s\\n' "$line" > /dev/kmsg
 done
 """
