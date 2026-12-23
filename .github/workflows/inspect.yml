@@ -50,6 +50,9 @@ jobs:
           echo "=== init.qcom.rc"; sudo cat mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -40
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
           echo "=== egl NEEDED"; sudo readelf -d mnt/vendor/lib/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head; sudo readelf -d mnt/vendor/lib64/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head
+          echo "=== ld.config.vndk_lite"; sudo cat mnt/etc/ld.config.vndk_lite.txt 2>&1 | head -80
+          echo "=== hwc deps"; sudo find mnt/vendor mnt/lib64 mnt/lib -maxdepth 3 \( -name "*display.config*" -o -name "libgpu_tonemapper*" -o -name "libui.so" -o -name "*composer@2.1*" \) 2>/dev/null | head -30
+          echo "=== system lib64 hw"; sudo ls mnt/lib64/hw 2>&1 | head -30
           echo "=== vendor lib key"; sudo ls mnt/vendor/lib | grep -E "gsl|adreno|GLES|EGL" | head; echo "--- lib64"; sudo ls mnt/vendor/lib64 | grep -E "gsl|adreno|GLES|EGL" | head
 
       - name: inspect ramdisk (non-SAR mount fix)
