@@ -46,3 +46,40 @@ jobs:
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
           echo "=== egl NEEDED"; sudo readelf -d mnt/vendor/lib/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head; sudo readelf -d mnt/vendor/lib64/egl/libEGL_adreno.so 2>/dev/null | grep NEEDED | head
           echo "=== vendor lib key"; sudo ls mnt/vendor/lib | grep -E "gsl|adreno|GLES|EGL" | head; echo "--- lib64"; sudo ls mnt/vendor/lib64 | grep -E "gsl|adreno|GLES|EGL" | head
+
+      - name: inspect ramdisk (non-SAR mount fix)
+        run: |
+          python3 - <<'PY'
+          import struct, gzip, re, sys
+          d=open('z/boot.img','rb').read()
+          assert d[:8]==b'ANDROID!', 'no ANDROID! magic'
+          (ksz,kaddr,rsz,raddr,ssz,saddr,taddr,page,hver,osver)=struct.unpack('<10I', d[8:48])
+          cmd=d[64:64+512].split(b'\0')[0].decode(errors='replace')
+          print('page',page,'kernel',ksz,'ramdisk',rsz)
+          print('cmdline:',cmd)
+          r=d[page+((ksz+page-1)//page)*page:][:rsz]
+          raw=gzip.decompress(r) if r[:2]==b'\x1f\x8b' else r
+          off=0; files={}
+          while True:
+              if raw[off:off+6]!=b'070701': print('bad cpio at',off); break
+              f=[int(raw[off+6+i*8:off+6+(i+1)*8],16) for i in range(13)]
+              fsize=f[6]; nsize=f[11]
+              name=raw[off+110:off+110+nsize-1].decode(errors='replace')
+              data=raw[off+110+nsize:off+110+nsize+fsize]
+              files[name]=data
+              off=(off+110+nsize+fsize+3)&~3
+              if name=='TRAILER!!!': break
+          keys=[k for k in files if k.lstrip('./') in ('init.qcom.rc','fstab.qcom','init.rc','default.prop','init.zygote64_32.rc')]
+          print('ramdisk entries:', len(files)); print('root keys:', keys)
+          iq=files.get('init.qcom.rc', b'').decode(errors='replace')
+          fs=files.get('fstab.qcom', b'').decode(errors='replace')
+          dp=files.get('default.prop', b'').decode(errors='replace')
+          print('has init.qcom.rc:', 'init.qcom.rc' in files, '| mount_all /fstab.qcom:', 'mount_all /fstab.qcom' in iq)
+          print('has fstab.qcom:', 'fstab.qcom' in files, '| recoveryonly:', 'recoveryonly' in fs)
+          for l in dp.splitlines():
+              if 'ro.zygote' in l or 'ro.hardware' in l or 'ro.vndk' in l: print('default.prop:', l)
+          for l in iq.splitlines():
+              if 'mount_all' in l or l.startswith('on '): print('init.qcom.rc:', l)
+          ok = ('init.qcom.rc' in files and 'fstab.qcom' in files and 'mount_all /fstab.qcom' in iq and 'recoveryonly' not in fs and 'ro.zygote=zygote64_32' in dp)
+          print('RESULT:', 'OK' if ok else 'FAIL')
+          PY
