@@ -65,9 +65,10 @@ jobs:
               f=[int(raw[off+6+i*8:off+6+(i+1)*8],16) for i in range(13)]
               fsize=f[6]; nsize=f[11]
               name=raw[off+110:off+110+nsize-1].decode(errors='replace')
-              data=raw[off+110+nsize:off+110+nsize+fsize]
+              ds=off+((110+nsize+3)&~3)
+              data=raw[ds:ds+fsize]
               files[name]=data
-              off=(off+110+nsize+fsize+3)&~3
+              off=ds+((fsize+3)&~3)
               if name=='TRAILER!!!': break
           keys=[k for k in files if k.lstrip('./') in ('init.qcom.rc','fstab.qcom','init.rc','default.prop','init.zygote64_32.rc')]
           print('ramdisk entries:', len(files)); print('root keys:', keys)
