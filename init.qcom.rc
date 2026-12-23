@@ -1,8 +1,10 @@
+# Non-SAR Pie: /init.qcom.rc is in the ramdisk; mount /fstab.qcom at the fs stage.
+# (mount_all --early also parses late_import_paths: /system/etc/init, /vendor/etc/init, ...)
 on fs
-    mount_all /vendor/etc/fstab.qcom --early
+    mount_all /fstab.qcom --early
 
 on late-fs
-    mount_all /vendor/etc/fstab.qcom --late
+    mount_all /fstab.qcom --late
 
 on early-init
     chown system system /dev/kgsl-3d0

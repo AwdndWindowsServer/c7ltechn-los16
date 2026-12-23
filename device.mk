@@ -36,7 +36,12 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml
 
 # fstab / init
+# Copies in the ramdisk (root/) are required on non-SAR Pie: the second stage
+# parses /init.rc before /system is mounted, so /init.qcom.rc must be in the
+# ramdisk and mount /fstab.qcom at the fs stage.
 PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/fstab.qcom:root/fstab.qcom \
+    $(LOCAL_PATH)/init.qcom.rc:root/init.qcom.rc \
     $(LOCAL_PATH)/fstab.qcom:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.qcom \
     $(LOCAL_PATH)/init.qcom.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qcom.rc
 
