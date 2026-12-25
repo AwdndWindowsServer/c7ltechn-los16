@@ -148,4 +148,6 @@ PRODUCT_PACKAGES += \
 
 # VNDK-SP runtime (see vndk/Android.mk) -- required for the Oreo vendor EGL libs
 PRODUCT_PACKAGES += \
-    vndk-sp
+    vndk-sp \
+    c7diag.sh \
+    c7capture.sh

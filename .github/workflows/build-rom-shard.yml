@@ -121,6 +121,7 @@ jobs:
           cd $GITHUB_WORKSPACE/src
           cp -a $GITHUB_WORKSPACE/BoardConfig.mk $GITHUB_WORKSPACE/device.mk $GITHUB_WORKSPACE/lineage_c7ltechn.mk \
                 $GITHUB_WORKSPACE/AndroidProducts.mk $GITHUB_WORKSPACE/fstab.qcom $GITHUB_WORKSPACE/init.qcom.rc \
+                $GITHUB_WORKSPACE/c7diag.sh $GITHUB_WORKSPACE/c7capture.sh \
                 $GITHUB_WORKSPACE/manifest.xml $GITHUB_WORKSPACE/compatibility_matrix.xml \
                 device/samsung/c7ltechn/ || true
           ls -la $GITHUB_WORKSPACE/kout

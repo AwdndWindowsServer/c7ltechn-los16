@@ -5,6 +5,7 @@ on fs
 
 on late-fs
     mount_all /fstab.qcom --late
+    start c7capture
 
 on early-init
     chown system system /dev/kgsl-3d0
@@ -15,16 +16,28 @@ on early-boot
     chmod 0664 /dev/ion
     chown system system /dev/kgsl-3d0
     chmod 0666 /dev/kgsl-3d0
+    start c7diag
 
 on boot
     chown system system /dev/ion
     chmod 0664 /dev/ion
-    chmod 0660 /dev/gpu 2>/dev/null
-    write /sys/kernel/debug/tracing/tracing_on 0 2>/dev/null
+    chmod 0660 /dev/gpu
+    write /sys/kernel/debug/tracing/tracing_on 0
     chmod 0660 /dev/diag
     chown system system /dev/diag
     chmod 0660 /dev/ipa
     chown system system /dev/ipa
+
+service c7diag /system/bin/sh /system/xbin/c7diag.sh
+    user root
+    oneshot
+    disabled
+
+service c7capture /system/bin/sh /system/xbin/c7capture.sh
+    class late_start
+    user root
+    oneshot
+    disabled
 
 service qcom_init /vendor/bin/init.qcom.sh
     class late_start
