@@ -4,6 +4,9 @@ ifneq ($(filter c7ltechn,$(TARGET_DEVICE)),)
 
 include $(call all-makefiles-under,$(LOCAL_PATH))
 
+# subdir makefiles change LOCAL_PATH; reset before the prebuilt modules below
+LOCAL_PATH := $(call my-dir)
+
 # Boot diagnostics + logcat->kmsg capture helpers (see init.qcom.rc)
 include $(CLEAR_VARS)
 LOCAL_MODULE := c7diag.sh
