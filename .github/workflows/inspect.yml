@@ -47,6 +47,7 @@ jobs:
           echo "=== composer libs"; sudo ls mnt/vendor/lib64 2>/dev/null | grep -iE "composer|hwcomposer|gralloc|allocator|hidl.base|hidl.transport|hwc" | head -30; echo "--- lib"; sudo ls mnt/vendor/lib 2>/dev/null | grep -iE "composer|hwcomposer|gralloc|allocator|hidl.base|hidl.transport|hwc" | head -30
           echo "=== composer service NEEDED"; sudo readelf -d mnt/vendor/bin/hw/android.hardware.graphics.composer@2.1-service 2>/dev/null | grep NEEDED | head -20
           echo "=== hwcomposer NEEDED"; sudo readelf -d mnt/vendor/lib64/hw/hwcomposer.msm8953.so 2>/dev/null | grep NEEDED | head -30
+          echo "=== ueventd mdss/input"; sudo grep -n "mdss\|input/" mnt/ueventd.qcom.rc mnt/vendor/ueventd.rc mnt/vendor/etc/ueventd.rc 2>&1 | head -20; sudo ls -l mnt/ueventd* mnt/vendor/ueventd* 2>&1 | head
           echo "=== c7 helpers"; sudo ls -l mnt/xbin/c7diag.sh mnt/xbin/c7capture.sh 2>&1; sudo grep -n "c7diag\|c7capture\|/dev/ion\|/dev/kgsl\|/dev/gpu" mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -20
           echo "=== init.qcom.rc"; sudo cat mnt/vendor/etc/init/hw/init.qcom.rc 2>&1 | head -40
           echo "=== fstab.qcom"; sudo cat mnt/vendor/etc/fstab.qcom 2>&1 | head -20
