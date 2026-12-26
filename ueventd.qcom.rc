@@ -5,3 +5,5 @@
 /dev/kgsl-2d1             0666   root       root
 /dev/ion                  0664   system     system
 /dev/gpu                  0666   system     system
+/dev/mdss_rotator         0664   system     system
+/dev/input/*              0660   system     input
