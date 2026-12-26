@@ -245,6 +245,22 @@ jobs:
           else:
               print('NFC format already ok')
           PYEOF
+          cd $GITHUB_WORKSPACE/src
+          python3 - <<'PYEOF'
+          p='system/core/rootdir/etc/ld.config.vndk_lite.txt'
+          old='namespace.sphal.search.paths += /vendor/${LIB}\n'
+          add='namespace.sphal.search.paths += /vendor/${LIB}/egl\n'
+          s=open(p).read()
+          if add not in s:
+              if old in s:
+                  s=s.replace(old, old+add)
+                  open(p,'w').write(s)
+                  print('patched ld.config.vndk_lite.txt: sphal search.paths += /vendor/${LIB}/egl')
+              else:
+                  print('WARNING: sphal search line not found')
+          else:
+              print('ld.config already patched')
+          PYEOF
       - name: Build ROM
         timeout-minutes: 300
         run: |
