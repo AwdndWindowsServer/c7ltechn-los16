@@ -208,12 +208,14 @@ jobs:
           p='system/core/rootdir/etc/ld.config.vndk_lite.txt'
           old='namespace.sphal.search.paths += /vendor/${LIB}\n'
           add='namespace.sphal.search.paths += /vendor/${LIB}/egl\n'
+          add2='namespace.sphal.search.paths += /vendor/${LIB}/hw\n'
           s=open(p).read()
-          if add not in s:
+          if add2 not in s:
               if old in s:
-                  s=s.replace(old, old+add)
+                  extra=(add if add not in s else '')+add2
+                  s=s.replace(old, old+extra)
                   open(p,'w').write(s)
-                  print('patched ld.config.vndk_lite.txt: sphal search.paths += /vendor/${LIB}/egl')
+                  print('patched ld.config.vndk_lite.txt: sphal search.paths += egl, hw')
               else:
                   print('WARNING: sphal search line not found')
           else:
