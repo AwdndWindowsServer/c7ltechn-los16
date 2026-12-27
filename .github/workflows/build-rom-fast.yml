@@ -84,6 +84,9 @@ jobs:
       - name: Fix vendor blobs
         run: |
           cd $GITHUB_WORKSPACE/src
+          # GPU zap firmware (kgsl-hyp needs a506_zap.mdt); stock C7 vendor omits it
+          mkdir -p vendor/samsung/c7ltechn/proprietary/vendor/firmware
+          cp -f $GITHUB_WORKSPACE/blobs/a506_zap.* vendor/samsung/c7ltechn/proprietary/vendor/firmware/ && echo "zap firmware copied"
           f=vendor/samsung/c7ltechn/proprietary/vendor/lib/libchromaflash.so
           d=vendor/samsung/c7ltechn/proprietary/lib/libchromaflash.so
           mkdir -p $(dirname $d)
